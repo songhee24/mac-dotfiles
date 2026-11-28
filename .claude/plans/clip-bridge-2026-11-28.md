@@ -60,6 +60,18 @@ Facts found 11-26/28 (checked on this Mac):
 12. (2026-11-28, builder) After a restart the ring goes on after its newest file, not from `clip-01.png` again.
     Why: a path pasted a moment ago keeps pointing at its own picture. Tested in `test.sh`.
 13. (2026-11-28, builder) "No text type" in decision 2 = no type that conforms to `public.text` (plain, RTF, HTML).
+    Replaced the same day by decision 14.
+14. (2026-11-28, review M4) "Has text" = only what a terminal pastes: `public.utf8-plain-text`
+    (`NSPasteboard.PasteboardType.string`) and `public.utf16-plain-text`. So a picture + HTML/RTF copy (a browser's
+    "Copy Image") also gets the path; rich apps still prefer the HTML or the picture. Reverse: put the
+    `public.text` conformance check back in `pictureOnlyItem()`.
+15. (2026-11-28, review M5) When `accessBehavior` is `alwaysDeny`, clip-bridge logs one line and does not run Job A
+    (Job B still runs: it only writes). Why: every read would fail. Live value on this Mac: `alwaysAllow`.
+16. (2026-11-28, review M1, M3) Changes to decisions 2 and 4:
+    - A screenshot is NEW when its created date is at or after clip-bridge's start (decision 4 said "not present at
+      start"). Why: with the folder missing or unreadable at start, every old screenshot looked new later.
+    - Job A leaves alone a copy marked `com.apple.is-remote-clipboard` (Universal Clipboard; the type name is
+      UNCONFIRMED), and a copy where any type's data does not come (the rewrite would lose that type).
 
 ## Open risk to check first (UNCONFIRMED)
 macOS 26+ pasteboard privacy may ask "Allow clip-bridge to paste from …" when a background program READS pasteboard
@@ -80,5 +92,5 @@ the test folder → PNG + path on the clipboard · ring size 3 wraps (4th pictur
 exactly one file (no loop on our own write). The real clipboard is never read or written by the tests.
 
 ## Status
-- [x] tests (red) · [x] clip-bridge.swift (green, 25 cases) · [x] install/restore/README wiring · [x] PR · [ ] Fable review + round
+- [x] tests (red) · [x] clip-bridge.swift (green, 40 cases) · [x] install/restore/README wiring · [x] PR · [x] Fable review + round
 - [ ] live check on this Mac (Telegram picture + a screenshot, ⌘V in Claude Code and Notes) — coordinator

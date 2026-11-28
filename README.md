@@ -37,7 +37,11 @@ starts it as a LaunchAgent (`com.mac-dotfiles.clip-bridge`). It does two things:
   stays in its folder. `install.sh` also turns the floating screenshot preview off, so the file is saved at once
   (dragging that preview moves the file out of the folder).
 
-Left alone: text copies, file copies from Finder, password-manager copies, picture + text copies.
+Left alone: text copies, file copies from Finder, password-manager copies, picture + plain text copies, copies from
+another device (Universal Clipboard).
+The screenshot folder is read when clip-bridge starts, and a screenshot is a file named `Screenshot….png`: after
+moving the folder restart the agent (`bash install.sh`); localized or custom screenshot names are not matched.
+`restore.sh` removes the agent and leaves `~/.local/bin/clip-bridge`, the cache ring and the log in place.
 Log: `~/Library/Logs/clip-bridge.log`. Tests (they use a private pasteboard, never the real clipboard):
 `bash config/clip-bridge/test.sh`. If macOS asks to let clip-bridge paste from other apps, allow it.
 

@@ -24,10 +24,15 @@ check() { # check "<name>" <command...>: the command's exit code decides
 }
 
 start_bridge() {
+  local starts=$(( $(grep -c ' start: ' "$WORK/clip-bridge.log" 2> /dev/null) + 1 ))
   CLIP_BRIDGE_PASTEBOARD="$PASTEBOARD" CLIP_BRIDGE_CACHE="$CACHE" CLIP_BRIDGE_SCREENSHOTS="$SHOTS" CLIP_BRIDGE_RING=3 \
     "$BRIDGE" >> "$WORK/clip-bridge.log" 2>&1 &
   BRIDGE_PID=$!
-  sleep 0.6 # two clipboard polls: it has read the starting changeCount and the screenshot folder
+  # Ready = its "start:" line is in the log (written after it has read the starting changeCount). Capped at 3 s.
+  local tries=0
+  while [ "$(grep -c ' start: ' "$WORK/clip-bridge.log" 2> /dev/null)" != "$starts" ] && [ $tries -lt 30 ]; do
+    sleep 0.1; tries=$((tries + 1))
+  done
 }
 stop_bridge() { [ -n "$BRIDGE_PID" ] && kill "$BRIDGE_PID" 2> /dev/null; wait "$BRIDGE_PID" 2> /dev/null; BRIDGE_PID=""; }
 finish() { stop_bridge; [ -x "$PB" ] && "$PB" release "$PASTEBOARD"; }
@@ -37,7 +42,9 @@ trap finish EXIT
 cat > "$WORK/pb.swift" <<'EOF'
 import AppKit
 
-// pb put <pasteboard> <type>=<kind>:<value> ...   kinds: tiff:<side px>, png:<side px>, str:<text>
+// pb put <pasteboard> <type>=<kind>:<value> ...   kinds: tiff:<side px>, png:<side px>, jpeg:<side px>, str:<text>,
+//                                                  none: (the type is declared, but its data never comes; pb then
+//                                                  stays alive for 3 s, because a promise dies with its program)
 // pb types|string|count|release <pasteboard>      pb data <pasteboard> <type> <out file>
 func picture(side: Int, as fileType: NSBitmapImageRep.FileType) -> Data {
   let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8,
@@ -46,6 +53,12 @@ func picture(side: Int, as fileType: NSBitmapImageRep.FileType) -> Data {
   memset(rep.bitmapData!, 0x80, rep.bytesPerRow * side)
   return rep.representation(using: fileType, properties: [:])!
 }
+
+/// Promises a type and never delivers: what a reader sees when an app's lazy data does not arrive.
+final class NoData: NSObject, NSPasteboardItemDataProvider {
+  func pasteboard(_ pasteboard: NSPasteboard?, item: NSPasteboardItem, provideDataForType type: NSPasteboard.PasteboardType) {}
+}
+let noData = NoData()
 
 let arguments = CommandLine.arguments
 let pasteboard = NSPasteboard(name: NSPasteboard.Name(arguments[2]))
@@ -59,12 +72,15 @@ case "put":
     switch source.prefix(while: { $0 != ":" }) {
     case "tiff": item.setData(picture(side: Int(value)!, as: .tiff), forType: type)
     case "png": item.setData(picture(side: Int(value)!, as: .png), forType: type)
+    case "jpeg": item.setData(picture(side: Int(value)!, as: .jpeg), forType: type)
+    case "none": item.setDataProvider(noData, forTypes: [type])
     case "str": item.setData(Data(value.utf8), forType: type)
     default: fatalError("unknown kind in \(spec)")
     }
   }
   pasteboard.clearContents()
   guard pasteboard.writeObjects([item]) else { fatalError("could not write the pasteboard") }
+  if arguments.contains(where: { $0.contains("=none:") }) { RunLoop.main.run(until: Date(timeIntervalSinceNow: 3)) }
 case "types": print((pasteboard.types ?? []).map(\.rawValue).joined(separator: "\n"))
 case "string": print(pasteboard.string(forType: .string) ?? "")
 case "count": print(pasteboard.changeCount)
@@ -124,15 +140,43 @@ check "one copy writes one file: the ring holds exactly 1" [ "$(ring_files)" = 1
 check "PNG picture: the text is the second ring file's path" path_text_is "$CACHE/clip-02.png"
 check "PNG picture: the ring file is the same PNG, byte for byte" cmp -s "$WORK/original.png" "$CACHE/clip-02.png"
 
+"$PB" put "$PASTEBOARD" public.jpeg=jpeg:12
+check "JPEG-only picture: the text is the third ring file's path" path_text_is "$CACHE/clip-03.png"
+check "JPEG-only picture: the ring file is a PNG" is_png "$CACHE/clip-03.png"
+check "JPEG-only picture: the JPEG is kept" has_type public.jpeg
+
+echo "A picture with rich text only (a browser's Copy Image) also gets the path; the ring of 3 wraps"
+"$PB" put "$PASTEBOARD" public.png=png:10 public.html=str:'<img src="https://example.com/a.png">'
+"$PB" data "$PASTEBOARD" public.png "$WORK/fourth.png"
+check "picture + HTML, the 4th picture: its path is clip-01.png again" path_text_is "$CACHE/clip-01.png"
+check "picture + HTML: clip-01.png now holds the 4th picture" cmp -s "$WORK/fourth.png" "$CACHE/clip-01.png"
+check "picture + HTML: the HTML is kept" has_type public.html
+check "ring of 3 wraps: still 3 files" [ "$(ring_files)" = 3 ]
+
 echo "Left alone on purpose"
 "$PB" put "$PASTEBOARD" public.utf8-plain-text=str:hello
 check "text only" stays_untouched
 check "text only: the text is still the text" [ "$("$PB" string "$PASTEBOARD")" = hello ]
 "$PB" put "$PASTEBOARD" public.tiff=tiff:8 org.nspasteboard.ConcealedType=str:
 check "picture with the concealed (password manager) marker" stays_untouched
+"$PB" put "$PASTEBOARD" public.tiff=tiff:8 org.nspasteboard.TransientType=str:
+check "picture with the transient marker" stays_untouched
+"$PB" put "$PASTEBOARD" public.tiff=tiff:8 org.nspasteboard.AutoGeneratedType=str:
+check "picture with the auto-generated marker" stays_untouched
 "$PB" put "$PASTEBOARD" public.png=png:8 public.utf8-plain-text=str:caption
-check "picture + text" stays_untouched
-check "picture + text: the text is still the caption" [ "$("$PB" string "$PASTEBOARD")" = caption ]
+check "picture + plain text" stays_untouched
+check "picture + plain text: the text is still the caption" [ "$("$PB" string "$PASTEBOARD")" = caption ]
+"$PB" put "$PASTEBOARD" public.png=png:8 public.utf16-plain-text=str:caption
+check "picture + UTF-16 plain text" stays_untouched
+"$PB" put "$PASTEBOARD" public.png=png:8 com.apple.is-remote-clipboard=str:
+check "picture from another device (Universal Clipboard marker)" stays_untouched
+"$PB" put "$PASTEBOARD" public.png=png:8 com.example.promised=none: &
+PROMISE_PID=$!
+sleep 0.2 # the helper has put its copy on the pasteboard
+check "picture with a type whose data never comes: nothing is rewritten" stays_untouched
+check "picture with a type whose data never comes: the type is still there" has_type com.example.promised
+check "picture with a type whose data never comes: no path was added" [ -z "$("$PB" string "$PASTEBOARD")" ]
+wait "$PROMISE_PID"
 "$PB" put "$PASTEBOARD" public.png=png:8 public.file-url=str:file:///tmp/some-picture.png
 check "picture + file URL (a Finder copy)" stays_untouched
 
@@ -141,22 +185,27 @@ echo "Job B: a new screenshot goes on the clipboard"
 cp "$PB" "$SHOTS/Screenshot 2026-11-28 at 10.00.00.mov"
 check "a screen recording (.mov) is ignored" stays_untouched
 cp "$WORK/original.png" "$SHOTS/Screenshot 2026-11-28 at 10.00.01.png"
-check "new screenshot: the text is the third ring file's path" path_text_is "$CACHE/clip-03.png"
+check "new screenshot: the text is the next ring file's path" path_text_is "$CACHE/clip-02.png"
 check "new screenshot: the clipboard holds a PNG" has_type public.png
-check "new screenshot: the ring file is the screenshot, byte for byte" cmp -s "$WORK/original.png" "$CACHE/clip-03.png"
+check "new screenshot: the ring file is the screenshot, byte for byte" cmp -s "$WORK/original.png" "$CACHE/clip-02.png"
 check "new screenshot: taken once, not again on later polls" stays_untouched
 
-echo "The ring"
-"$PB" put "$PASTEBOARD" public.png=png:12
-"$PB" data "$PASTEBOARD" public.png "$WORK/fourth.png"
-check "ring of 3 wraps: the 4th picture's path is clip-01.png" path_text_is "$CACHE/clip-01.png"
-check "ring of 3 wraps: clip-01.png now holds the 4th picture" cmp -s "$WORK/fourth.png" "$CACHE/clip-01.png"
-check "ring of 3 wraps: still 3 files" [ "$(ring_files)" = 3 ]
-
+echo "After a restart"
 stop_bridge
+# The screenshot folder does not exist yet at this start (macOS creates it with the first screenshot).
+SHOTS="$WORK/screenshots-made-later"
 start_bridge
 "$PB" put "$PASTEBOARD" public.png=png:13
-check "after a restart the ring goes on after its newest file (clip-01 -> clip-02)" path_text_is "$CACHE/clip-02.png"
+"$PB" data "$PASTEBOARD" public.png "$WORK/after-restart.png"
+check "the ring goes on after its newest file (clip-02 -> clip-03)" path_text_is "$CACHE/clip-03.png"
+check "the ring: clip-03.png now holds the new picture" cmp -s "$WORK/after-restart.png" "$CACHE/clip-03.png"
+mkdir -p "$SHOTS"
+cp "$WORK/original.png" "$SHOTS/Screenshot 2026-01-01 at 09.00.00.png"
+touch -t 202601010900 "$SHOTS/Screenshot 2026-01-01 at 09.00.00.png" # an earlier modified date moves the created date back too
+check "folder missing at start: an old screenshot that shows up later is left alone" stays_untouched
+cp "$WORK/fourth.png" "$SHOTS/Screenshot 2026-11-28 at 11.00.00.png"
+check "folder missing at start: a new screenshot is still taken" path_text_is "$CACHE/clip-01.png"
+check "folder missing at start: the ring file is the new screenshot" cmp -s "$WORK/fourth.png" "$CACHE/clip-01.png"
 
 if [ "$FAILED" -eq 0 ]; then echo "PASS: every case"; else echo "FAIL: $FAILED case(s) - log: $WORK/clip-bridge.log"; fi
 exit "$FAILED"

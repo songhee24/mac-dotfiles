@@ -13,6 +13,12 @@ SNAP="$HOME/.mac-dotfiles-snapshot"
 APPS=(omniwm alt-tab stats)
 eval "$(/opt/homebrew/bin/brew shellenv)"
 say() { printf '\033[36m==> %s\033[0m\n' "$*"; }
+# 2026-11-28: `launchctl bootout` returns before the agent is really gone, and a `bootstrap` in that moment fails
+# ("Bootstrap failed: 5"). Wait until launchd no longer knows the label, 3 s at most.
+wait_until_agent_is_gone() {
+  local tries=0
+  while launchctl print "gui/$(id -u)/$1" > /dev/null 2>&1 && [ $tries -lt 10 ]; do sleep 0.3; tries=$((tries + 1)); done
+}
 
 if [ ! -d "$SNAP" ]; then
   say "Snapshot of the Mac before the first install -> $SNAP (restore.sh puts this back)"
@@ -75,6 +81,7 @@ cat > "$AGENT" <<EOF
 </plist>
 EOF
 launchctl bootout "gui/$(id -u)/$AGENT_LABEL" 2> /dev/null || true
+wait_until_agent_is_gone "$AGENT_LABEL"
 launchctl bootstrap "gui/$(id -u)" "$AGENT" && echo "   $AGENT_LABEL (log: ~/Library/Logs/omniwm-scratchpads.log)"
 
 # 2026-11-28: clip-bridge - every copied picture and every new screenshot pastes with Cmd+V, also into a terminal
@@ -86,7 +93,8 @@ CLIP_BIN="$HOME/.local/bin/clip-bridge"
 mkdir -p "$HOME/.local/bin"
 # `xcrun swiftc`, not the compiler by its path: xcrun passes the macOS SDK, and without it the Command Line Tools'
 # swiftc stops with "unable to load standard library" (seen on macOS 27.0.1).
-if xcrun swiftc -O "$REPO/config/clip-bridge/clip-bridge.swift" -o "$CLIP_BIN"; then
+# Built beside the old program and moved over it only when the build worked: a failed build leaves the old one running.
+if xcrun swiftc -O "$REPO/config/clip-bridge/clip-bridge.swift" -o "$CLIP_BIN.new" && mv -f "$CLIP_BIN.new" "$CLIP_BIN"; then
   cat > "$CLIP_AGENT" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -106,7 +114,12 @@ if xcrun swiftc -O "$REPO/config/clip-bridge/clip-bridge.swift" -o "$CLIP_BIN"; 
 </plist>
 EOF
   launchctl bootout "gui/$(id -u)/$CLIP_LABEL" 2> /dev/null || true
-  launchctl bootstrap "gui/$(id -u)" "$CLIP_AGENT" && echo "   $CLIP_LABEL (log: ~/Library/Logs/clip-bridge.log)"
+  wait_until_agent_is_gone "$CLIP_LABEL"
+  if launchctl bootstrap "gui/$(id -u)" "$CLIP_AGENT"; then
+    echo "   $CLIP_LABEL (log: ~/Library/Logs/clip-bridge.log)"
+  else
+    echo "   clip-bridge did NOT start (launchctl bootstrap failed) - run install.sh again"
+  fi
 else
   echo "   clip-bridge did not compile (needs the Xcode Command Line Tools: xcode-select --install) - skipped"
 fi
