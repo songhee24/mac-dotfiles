@@ -93,4 +93,9 @@ exactly one file (no loop on our own write). The real clipboard is never read or
 
 ## Status
 - [x] tests (red) · [x] clip-bridge.swift (green, 40 cases) · [x] install/restore/README wiring · [x] PR · [x] Fable review + round
-- [ ] live check on this Mac (Telegram picture + a screenshot, ⌘V in Claude Code and Notes) — coordinator
+- [x] live install on this Mac (coordinator, 2026-11-28 22:56): installed from `feat/clip-bridge` with install.sh's own
+  block, run twice — both runs restarted the agent (new pid, fresh `start:` line), so M2 holds; `start:` logs
+  `access alwaysAllow` (no prompt). Real clipboard: TIFF-only → `public.tiff | public.png | public.utf8-plain-text` with
+  `clip-02.png`; PNG + `public.html` → path added (`clip-03.png`); plain text → untouched.
+- [ ] Akara's own check: ⌘V of a Telegram picture and of a new screenshot into Claude Code (`[Image #N]`) and into
+  Notes / a Telegram chat (the picture, not the path) · merge of PR #1 = his
