@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Back to the Mac as it was before install.sh (2026-10-07). Quits and uninstalls OmniWM, AltTab, Stats, Raycast with
 # their data (brew --zap: their settings, caches, Raycast snippets/clipboard), clears their permissions, removes the
-# scratchpad helper (LaunchAgent, 2026-10-08), and puts back the Dock / Spaces / keyboard-shortcut settings saved in
+# scratchpad helper (LaunchAgent, 2026-10-08) and clip-bridge (LaunchAgent, 2026-11-28), and puts back the Dock / Spaces / keyboard-shortcut settings saved in
 # ~/.mac-dotfiles-snapshot/. Your windows and other apps are not touched. The repo (and its config/) stays, so
 # install.sh can bring everything back.
 set -uo pipefail
@@ -12,6 +12,13 @@ say() { printf '\033[36m==> %s\033[0m\n' "$*"; }
 say "Remove the scratchpad helper (LaunchAgent)"
 launchctl bootout "gui/$(id -u)/com.mac-dotfiles.omniwm-scratchpads" 2> /dev/null
 rm -f "$HOME/Library/LaunchAgents/com.mac-dotfiles.omniwm-scratchpads.plist"
+
+say "Remove clip-bridge (LaunchAgent) and turn the screenshot preview back on"
+launchctl bootout "gui/$(id -u)/com.mac-dotfiles.clip-bridge" 2> /dev/null
+rm -f "$HOME/Library/LaunchAgents/com.mac-dotfiles.clip-bridge.plist"
+# 2026-11-28: install.sh turned the floating screenshot preview off; true is the macOS default.
+defaults write com.apple.screencapture show-thumbnail -bool true
+killall SystemUIServer 2> /dev/null
 
 say "Quit the apps"
 ids=()
