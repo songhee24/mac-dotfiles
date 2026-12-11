@@ -62,10 +62,28 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     returns `SliceAngles(start, centre, end)` in degrees clockwise from the top, nil for a slice not on the ring;
     `WheelPaging.items(onPage:count:)` returns the index range of the page (Core does not know the window type yet);
     `step(from:by:count:)` returns nil for an empty list.
+21. (S2, 2026-12-12) No "opened by ⌥" flag in the state. The prototype has one only for its mouse-test button; in the
+    app a hotkey with ⌥ up never shows the wheel (decision 4), so every wheel on screen was opened by ⌥ and a ⌥ release
+    always commits. A second way to open (a hot corner, a mouse button) would bring the flag back.
+22. (S2, 2026-12-12) The reducer does not keep the recent order. Commit emits `focus(window)` then `hide`; the window
+    moves to the front through the focus event that follows (decision 6 → `RecentOrder.touched`). The `hotkey` event
+    carries the list already ordered, plus the pointer's place: a mouse resting where the wheel opens picks nothing
+    until it reports a different place (decision 9).
+23. (S2, 2026-12-12) Shapes the brief left open: `WindowEntry.windowID` is nil for an app without windows (so "app
+    without windows" is not a separate flag), and it carries `bundleID`; `RecentOrder` is keyed by window id only, apps
+    without windows keep their input order at the end; a badge's n follows the window id within one pid (an older
+    window = a lower number), so a window keeps its number when the recent order changes; `space` is an event of its
+    own (decision 7: Space commits); ⌥Tab on an open wheel steps like Tab (the prototype); `mouseAt` carries the point
+    and the wheel's centre in AppKit's coordinates.
+24. (S2, 2026-12-12) All five action keys keep the wheel open, F included (decision 7 names only W/M/Q/H). UNCONFIRMED
+    for F until S7's live check: a full-screen change moves the window to its own desktop under the open wheel.
+25. (S2, 2026-12-12) A refreshed list keeps the pick's index (after W the next window slides under the pick), clamped
+    to the last window; it does not follow the window that was chosen. An equal list draws nothing.
 
 ## Slices (one PR each, in order; briefs in `.claude/plans/roundel/`)
 - S1 core-wheel: slice geometry + paging + the test harness — gate `bash config/roundel/test.sh`
-- S2 core-switcher: the ⌥/Tab state machine + recent order + list rules — same gate
+- [x] S2 core-switcher: the ⌥/Tab state machine + recent order + list rules — same gate
+  (2026-12-12: built on `feat/roundel-s2-core-switcher`; gate exit 0 twice, 86 tests in 14 suites; decisions 21–25)
 - S3 trigger: Roundel.app skeleton, signing, permissions, hotkey + tap, log only — gate + build + live key check
 - S4 switch: window list (both desktops), focus tracking, real switching, no wheel yet — gate + live switch check
 - S5 wheel: the A2 ring, mouse, click, 1–9, pages — gate + live look check against the prototype
