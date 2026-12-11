@@ -3,6 +3,9 @@ import Foundation
 
 /// Where one slice sits on the ring, in degrees clockwise from straight up.
 /// Slice 0 starts below zero (it is centred at the top), so `start` can be negative.
+///
+/// Drawing (2026-12-12, review L2): AppKit and CoreGraphics measure arc angles from the x axis, growing
+/// counter-clockwise. So an arc angle is `90 - degrees`, and the slice is drawn clockwise from `start` to `end`.
 struct SliceAngles: Equatable {
     let start: CGFloat
     let centre: CGFloat
@@ -15,6 +18,11 @@ struct SliceAngles: Equatable {
 /// Points are in AppKit's coordinates, where y grows upward. A caller with y growing downward
 /// (a flipped view) flips y before asking.
 /// The look spec is prototype/roundel-prototype.html, variant A2 (its mouse handler and `wheelA2()`).
+///
+/// `sliceCount` is the number of slices on the page on screen (`WheelPaging.items(onPage:count:).count`),
+/// not the number of windows, and the indexes here count within that page. The caller adds
+/// `page * Settings.slicesPerPage` to get the window, as the prototype's mousemove handler does
+/// (2026-12-12, review L2).
 enum WheelGeometry {
     /// The slice under `point`, or nil when the point picks nothing:
     /// it is closer to `centre` than `deadZone`, or there are no slices.
