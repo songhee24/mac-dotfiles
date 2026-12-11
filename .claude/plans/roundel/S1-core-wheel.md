@@ -12,7 +12,7 @@
 - **Tests first** (expected values are hand-worked literals): 8 slices: up → 0, right → 2, 22.4° → 0, 22.6° → 1; inside
   46 pt → nil; 1 slice → 0; 0 slices → nil; 13 windows → 2 pages, page 2 has 1; digit 9 on a 5-item page → nil; digit 1
   on page 2 → 12; step +1 from the last → 0, step −1 from 0 → the last.
-- **Gate:** `bash /Users/aza/Projects/personal/mac-dotfiles/config/roundel/test.sh` (exit code).
+- **Gate:** `bash config/roundel/test.sh` (exit code).
 - **Done when:** the gate exits 0, the probe result is in the decision log, nothing outside `config/roundel/` and the plan changed.
 
 ## Shared rules (every slice)

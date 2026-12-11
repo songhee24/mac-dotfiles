@@ -85,6 +85,10 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
 - D16 Go and who merges → marathon: the session merges each slice's PR after its gate + Fable review (his pick).
 - D17 Local signing certificate → yes (his pick); creating it in Keychain Access is his 1-minute step — until it exists
   `build.sh` signs ad-hoc and the two permissions need re-clicks after a rebuild.
+- D17 done (2026-12-12 ~02:0x): "Roundel Local Signing" exists in his login keychain, self-signed and NOT trusted
+  (`security find-identity -p codesigning` → CSSMERR_TP_NOT_TRUSTED; hidden by `-v`). `codesign -s "Roundel Local Signing"`
+  works (exit 0); the designated requirement is `identifier … and certificate leaf = H"a9b0de50…"`, so it stays the same
+  across rebuilds. UNCONFIRMED until S3: that TCC keeps the grants for a not-trusted leaf.
 - D18 Centre preview → a still picture per chosen window (his pick), as decision 10.
 
 ## Open questions for Akara (answered above)

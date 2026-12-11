@@ -1,8 +1,9 @@
 # S3 trigger
 - **Goal:** prove the keys on this Mac, with AltTab running, before any UI exists. The app only logs.
 - **Create:** `config/roundel/Info.plist` (`com.mac-dotfiles.roundel`, `LSUIElement` true) · `config/roundel/build.sh <out.app>`
-  (compiles Core + App, lays out the bundle, signs with "Roundel Local Signing" when `security find-identity -v -p
-  codesigning` lists it, else ad-hoc; writes the source hash into `Contents/Resources`) · `Sources/App/main.swift` (wiring,
+  (compiles Core + App, lays out the bundle, signs with "Roundel Local Signing" when
+  `security find-identity -p codesigning` lists that name (NO `-v`: the cert is self-signed, macOS calls it
+  CSSMERR_TP_NOT_TRUSTED and `-v` hides it), else ad-hoc; writes the source hash into `Contents/Resources`) · `Sources/App/main.swift` (wiring,
   in order) · `Sources/App/Log.swift` (stderr lines; never window titles) · `Sources/App/Permissions.swift` (Accessibility +
   Screen Recording state without polling; the status item only while one is missing) · `Sources/App/HotkeyTrigger.swift`
   (Carbon hotkey ⌥Tab; the tap enabled on open, disabled on close; key codes → `SwitcherEvent`; re-enable after
