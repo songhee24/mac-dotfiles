@@ -50,6 +50,19 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
 16b. (coord) The look prototype stays in the repo (`config/roundel/prototype/`) as S5's spec until S5's look check passes;
     then it moves to a throwaway branch `prototype/roundel-wheel` (prototype rule), with a pointer here.
 
+19. (S1, 2026-12-12) Probe result: Swift Testing WORKS with the Command Line Tools alone (Swift 6.4, Testing Library
+    2084), so the tests use `import Testing` and decision 2's `check()` fallback is not built. The probe had one passing
+    and one failing test: exit 1 with both, exit 0 with only the passing one. What it needs, all in `test.sh`:
+    `xcrun swiftc -F $CLT/Library/Developer/Frameworks -I $CLT/Library/Developer/usr/lib -L <the same>
+    -Xlinker -rpath … (both folders) -plugin-path $CLT/usr/lib/swift/host/plugins/testing`, and a `Tests/main.swift`
+    that calls `Testing.__swiftPMEntryPoint(passing: nil)` (the entry SwiftPM's runner uses; underscored, so a future
+    toolchain may drop it: then the fallback harness). (Numbered 19 because D16–D18 are his answers below.)
+20. (S1, 2026-12-12) Core's shapes, where the brief left them open: `WheelGeometry` takes points in AppKit's
+    coordinates (y grows upward; the prototype's browser y grows downward, the angles are the same); `sliceAngles`
+    returns `SliceAngles(start, centre, end)` in degrees clockwise from the top, nil for a slice not on the ring;
+    `WheelPaging.items(onPage:count:)` returns the index range of the page (Core does not know the window type yet);
+    `step(from:by:count:)` returns nil for an empty list.
+
 ## Slices (one PR each, in order; briefs in `.claude/plans/roundel/`)
 - S1 core-wheel: slice geometry + paging + the test harness — gate `bash config/roundel/test.sh`
 - S2 core-switcher: the ⌥/Tab state machine + recent order + list rules — same gate
