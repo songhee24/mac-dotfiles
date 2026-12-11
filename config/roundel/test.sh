@@ -1,6 +1,7 @@
 #!/bin/bash
-# Roundel's test gate: builds Sources/Core + Tests into one program and runs it.
-# The exit code is the result (0 = every test passed). Usage: bash config/roundel/test.sh
+# Roundel's test gate: builds Sources/Core + Tests into one program and runs it, then builds Roundel.app with
+# build.sh and checks the bundle (2026-12-12, S3). The app is never started here.
+# The exit code is the result (0 = every test and check passed). Usage: bash config/roundel/test.sh
 #
 # 2026-12-12: the tests use Swift Testing. The Command Line Tools ship it (XCTest they do not), but outside
 # Xcode and SwiftPM nothing finds it by itself, hence the framework, library and macro-plugin paths below.
@@ -57,3 +58,78 @@ DEVELOPER_DIR="$CLT" xcrun swiftc \
     "$ROUNDEL_DIR"/Sources/Core/*.swift "$ROUNDEL_DIR"/Tests/*.swift
 
 "$BUILD_DIR/roundel-tests"
+
+# --- Roundel.app (2026-12-12, S3) ---------------------------------------------------------------------------------
+# build.sh builds the bundle into the temp folder; the checks read it the way macOS does. Decision 11: the bundle
+# id is what macOS files the permissions under, and a bundle signed by the keychain identity keeps them across
+# rebuilds, because its designated requirement names the certificate instead of this build's hash.
+APP="$BUILD_DIR/Roundel.app"
+SIGNING_IDENTITY="Roundel Local Signing"
+bundle_failures=0
+bundle_check() { # bundle_check "<name>" <command...>: the command's exit code decides
+    local name=$1
+    shift
+    if "$@"; then
+        echo "  ok    $name"
+    else
+        echo "  FAIL  $name"
+        bundle_failures=$((bundle_failures + 1))
+    fi
+}
+
+plist_value() { /usr/libexec/PlistBuddy -c "Print :$1" "$APP/Contents/Info.plist" 2> /dev/null; }
+# codesign's answer is read whole before grep looks at it: `codesign … | grep -q` fails under pipefail whenever grep
+# stops reading early and codesign dies of SIGPIPE. `codesign -dv` leaves out the Authority lines; -dvv has them.
+signature_says() {
+    local details
+    details=$(codesign -dvv "$APP" 2>&1)
+    grep -qxF "$1" <<< "$details"
+}
+requirement_names_the_certificate() {
+    local requirement
+    requirement=$(codesign -d -r- "$APP" 2>&1)
+    grep -q 'certificate leaf = H"' <<< "$requirement"
+}
+second_build_is_unchanged() {
+    local binary_before binary_after report
+    binary_before=$(shasum -a 256 < "$APP/Contents/MacOS/Roundel")
+    report=$(bash "$ROUNDEL_DIR/build.sh" "$APP")
+    binary_after=$(shasum -a 256 < "$APP/Contents/MacOS/Roundel")
+    [[ $report == unchanged* ]] && [ "$binary_before" = "$binary_after" ]
+}
+
+echo "Roundel.app (build.sh into $APP)"
+bundle_check "build.sh builds the bundle" bash "$ROUNDEL_DIR/build.sh" "$APP"
+bundle_check "the bundle id is com.mac-dotfiles.roundel" [ "$(plist_value CFBundleIdentifier)" = com.mac-dotfiles.roundel ]
+bundle_check "it is an agent app: no Dock icon, no menu bar (LSUIElement)" [ "$(plist_value LSUIElement)" = true ]
+bundle_check "the program is in the bundle" [ -x "$APP/Contents/MacOS/Roundel" ]
+bundle_check "the signature is valid (codesign --verify)" codesign --verify --strict "$APP"
+bundle_check "the signature carries the bundle id" signature_says "Identifier=com.mac-dotfiles.roundel"
+if security find-identity -p codesigning | grep -qF "\"$SIGNING_IDENTITY\""; then
+    bundle_check "signed by \"$SIGNING_IDENTITY\"" signature_says "Authority=$SIGNING_IDENTITY"
+    bundle_check "the designated requirement names the certificate (permissions survive a rebuild)" \
+        requirement_names_the_certificate
+else
+    bundle_check "no \"$SIGNING_IDENTITY\" in the keychain: signed ad-hoc" signature_says "Signature=adhoc"
+fi
+bundle_check "the source hash is in the bundle" [ -s "$APP/Contents/Resources/source-hash" ]
+bundle_check "a second build.sh says unchanged and leaves the program as it was" second_build_is_unchanged
+
+# The ad-hoc path, which a Mac without the identity takes (a fresh one): ROUNDEL_SIGNING_IDENTITY, for test.sh only,
+# names an identity that is not in the keychain.
+ADHOC_APP="$BUILD_DIR/Roundel-adhoc.app"
+build_without_the_identity_is_signed_adhoc() {
+    local details
+    ROUNDEL_SIGNING_IDENTITY="No such identity (roundel test.sh)" bash "$ROUNDEL_DIR/build.sh" "$ADHOC_APP" > /dev/null ||
+        return 1
+    codesign --verify --strict "$ADHOC_APP" || return 1
+    details=$(codesign -dvv "$ADHOC_APP" 2>&1)
+    grep -qxF "Signature=adhoc" <<< "$details"
+}
+bundle_check "with no signing identity in the keychain, build.sh signs ad-hoc" build_without_the_identity_is_signed_adhoc
+
+if [ "$bundle_failures" -ne 0 ]; then
+    echo "FAIL: $bundle_failures bundle check(s), bundle: $APP" >&2
+    exit 1
+fi
+echo "PASS: the bundle"

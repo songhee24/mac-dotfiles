@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Roundel.app's Info.plist (2026-12-12, S3); build.sh copies it into the bundle.
+     CFBundleIdentifier is the name macOS files the permissions under (decision 11).
+     LSUIElement makes Roundel an agent app: no Dock icon and no menu bar of its own. -->
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>com.mac-dotfiles.roundel</string>
+	<key>CFBundleName</key>
+	<string>Roundel</string>
+	<key>CFBundleExecutable</key>
+	<string>Roundel</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>LSUIElement</key>
+	<true/>
+</dict>
+</plist>

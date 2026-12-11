@@ -90,6 +90,27 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     new window came in front in the same refresh: F, A, B, C with B chosen → N, F, A, C chose A, not C. And a chosen
     app without windows that got its first window lost the pick to another entry.) (← before M1: "keeps the pick's
     index, clamped to the last window; it does not follow the window that was chosen".)
+27. (S3, 2026-12-12) Core's key table is `WheelKeys` (`Sources/Core/WheelKeys.swift`), not the brief's `KeyMap`:
+    Carbon already has a type `KeyMap` (the bit array `GetKeys` fills), and the App imports Carbon. Held keys: only
+    Tab, ⇧Tab, ← and → repeat; a held W M Q H F, digit, Esc or Space acts once (a held W must not close one window
+    after another). ⇧ changes only Tab.
+28. (S3, 2026-12-12) The trigger is three small types: `HotkeyTrigger` (the Carbon ⌥Tab), `KeyTap` (the tap of the
+    open wheel; split out when one type passed ~150 lines) and `Switcher` (holds the state, runs `reduce`, turns the
+    tap on and off with the wheel). One Tab source = the brief's option (a): while the wheel is open the tap reports
+    every key and a hotkey is dropped before any window list is made. While open, the tap swallows every key press
+    (unused ones too), lets modifier changes pass, and takes ⌥ up in any key event as the release. UNCONFIRMED until
+    the live check: that the session tap sees ⌥Tab before Carbon's hotkey matching. If the log shows
+    `hotkey: dropped` with no `tab` line after it, switch to option (b).
+29. (S3, 2026-12-12) Permissions: a missing Accessibility gets macOS's own dialog once per launch
+    (`AXIsProcessTrustedWithOptions`); Screen Recording is asked for only from a click on the status item
+    (`CGRequestScreenCaptureAccess`) until S6. Checks run at launch, on `com.apple.accessibility.api` (1 s later,
+    coalesced) and on a click; the hotkey checks Accessibility at every press. No polling. UNCONFIRMED on macOS 27: that
+    notification and the two Settings pane URLs.
+30. (S3, 2026-12-12) Measured on macOS 27.0.1: `RegisterEventHotKey` for ⌥Tab returns noErr (macOS 15 refused
+    ⌥-only hotkeys); `codesign -s "Roundel Local Signing"` runs with no keychain prompt; `codesign -dv` prints no
+    `Authority=` line (`-dvv` does). build.sh puts the signer into the source hash and says "unchanged" only when the
+    signature is valid too; `ROUNDEL_SIGNING_IDENTITY` exists only for test.sh's ad-hoc check. S8's "a second build
+    says unchanged" check is already in test.sh, since S3 built that behaviour.
 
 ## Slices (one PR each, in order; briefs in `.claude/plans/roundel/`)
 - S1 core-wheel: slice geometry + paging + the test harness — gate `bash config/roundel/test.sh`
@@ -98,7 +119,11 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
   Review round: M1 the refresh follows the chosen window, M2 the mouse test sharpened; 90 tests; re-check round (Opus): the pick lands on the first window left after it, an app's first window
   keeps the pick, 5 more pinned tests; 96 tests. ⏳ his OK: split Tests/SwitcherStateTests.swift (477 lines, past ~400) into
   ListRefreshTests.swift as its own step)
-- S3 trigger: Roundel.app skeleton, signing, permissions, hotkey + tap, log only — gate + build + live key check
+- [x] S3 trigger: Roundel.app skeleton, signing, permissions, hotkey + tap, log only — gate + build + live key check
+  (2026-12-12: built; live check waits for Akara's Accessibility click. On `feat/roundel-s3-trigger`, gate exit 0
+  twice: 106 tests in 16 suites + 11 bundle checks. Roundel.app was built but not started (starting it shows the
+  permission dialog); its designated requirement is `identifier "com.mac-dotfiles.roundel" and certificate leaf =
+  H"a9b0de50…"`, the D17 leaf. Decisions 27–30. ⏳ The live gate lines from the brief are still open.)
 - S4 switch: window list (both desktops), focus tracking, real switching, no wheel yet — gate + live switch check
 - S5 wheel: the A2 ring, mouse, click, 1–9, pages — gate + live look check against the prototype
 - S6 preview: the centre's window picture — gate + live check with and without Screen Recording
