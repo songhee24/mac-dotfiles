@@ -14,6 +14,22 @@
   (D22 amendment), not only on the AX focus event — otherwise a second quick ⌥Tab can focus the same window again. Seed
   `RecentOrder` with the focused window at start, so a quick ⌥Tab right after launch goes to the right window (L1).
   `WindowEntry.bundleID`: use it (icons, rules) or remove it here — no field without a consumer (L2).
+- **From the S3 review (2026-12-12, binding):** never build the AX window list between the hotkey and the tap turning on —
+  the tap goes on FIRST (S3 does this), then the list is built; a fast second Tab must still step. Live gate line, repeated
+  with the real list: "from closed, hold ⌥ and press Tab twice as fast as possible → the wheel opens and steps once more,
+  no `hotkey: dropped`". Time the list build in the log (ms) and say how long it takes with his usual windows open.
+- **First steps, from the S3 re-check (2026-12-12; small, do them before the window list):**
+  - F1: the drop line also logs the handled-at time (`GetCurrentEventTime()`); reword the comment at `Switcher.swift`
+    ~61-62 to "heard twice only when the tap's `tab` line is next to it" (plan D28 rows i–iii).
+  - F2: the tap is on for the whole hotkey handler (a quick ⌥Tab too) — reword the docs at `KeyTap.swift` ~4/19 and
+    `Switcher.swift` ~3-4 to "on from the hotkey until the wheel closes; a quick ⌥Tab turns it on and off inside the
+    hotkey". The AX list build is therefore a session-wide keyboard pause on EVERY ⌥Tab: give it a budget, log its ms on
+    quick ⌥Tabs too; if it is too long, `if !optionIsDown { keyTap.turnOff() }` before the build (typed keys then go to
+    the old window) — write the choice as a decision line.
+  - F3a: a valid tap that macOS will not turn on is never re-made → on enable failure `CFMachPortInvalidate(tap)`,
+    `makeIfAllowed()`, try once more. F3b: in the drop branch, `send(.escape)` when the tap's port is no longer valid
+    (an open wheel would otherwise stay open and drop every ⌥Tab).
+  - Keep `KeyTap.swift` under ~150 lines for its type (it is ~134): put new tap code in a new file if needed.
 - **Gate:** test.sh, then live: two Chrome windows = two entries; a quick ⌥Tab toggles the last two windows; a window on
   Desktop 2 gets focus and macOS moves to Desktop 2; a minimized window comes back; idle CPU 0.0.
 - **Done when:** the live facts are in the plan; if the private focus calls fail on macOS 27, the fallback is used and noted.
