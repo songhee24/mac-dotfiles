@@ -231,7 +231,8 @@ private func merged(
 
 @Suite struct HiddenAppsAndThePrivateLookups {
     @Test func aHiddenAppsOrderedOutWindowOnAnotherDesktopIsListed() {
-        // Hiding an app (⌘H) orders its windows out; they keep their desktop and stay in the list (decision 5).
+        // Hiding an app (⌘H) orders its windows out and they keep their desktop (both UNCONFIRMED: decision 33's known
+        // limit, settled by the S4 live gate's ⌘H line); such windows stay in the list (decision 5).
         let hiddenTelegram = RunningApp(pid: 600, name: "Telegram", isRegular: true, isHidden: true)
 
         let list = merged(
@@ -244,6 +245,22 @@ private func merged(
         #expect(list == [
             window(24, app: "Telegram", pid: 600, title: "Work chat", appHidden: true, onAnotherDesktop: true),
         ])
+    }
+
+    @Test func aHiddenAppsWindowOnNoDesktopIsLeftOut() {
+        // 2026-12-12 (S4 re-check LOW-1): a hidden app skips check (2), the ordered-in lookup, but never check (3).
+        // Telegram closed to the menu bar, then hidden: its window is ordered out and on no desktop, so it is no
+        // window on another desktop. Before this test, dropping the desktop check for hidden apps passed every test.
+        let hiddenTelegram = RunningApp(pid: 600, name: "Telegram", isRegular: true, isHidden: true)
+
+        let list = merged(
+            [hiddenTelegram],
+            server: [serverWindow(25, of: hiddenTelegram, name: "Telegram")],
+            onADesktop: [],
+            orderedOut: [25]
+        )
+
+        #expect(list.isEmpty)
     }
 
     @Test func theDesktopLookupIsAskedOnlyForCandidates() {

@@ -3,9 +3,11 @@ import CoreGraphics
 // Which windows the wheel lists, from two sources merged by window id (decision 5: AltTab's defaults; S4).
 //
 // The file reads in the order a list is made:
-//   1. what the catalog read: the running apps, AX's windows, the window server's windows
+//   1. what the catalog read: the window server's windows, the running apps, AX's windows
 //   2. the rules: which apps, which AX windows, which window-server windows
 //   3. the merge
+// (2026-12-12, S4 re-check LOW-3 ← point 1 named the running apps first; the catalog reads the window server first
+// since S4 review L1, so its type now comes first too.)
 //
 // Why two sources: AX describes a window well (role, title, minimized) but lists only the windows on the desktop on
 // screen and the minimized ones. The window server lists every window on every desktop, front to back, but cannot
@@ -13,6 +15,19 @@ import CoreGraphics
 // and the window server adds the ones on other desktops.
 
 // MARK: - 1. What the catalog read
+
+/// A window as the window server lists it (`CGWindowListCopyWindowInfo` with `.optionAll`).
+struct ServerWindowInfo: Equatable {
+    let windowID: CGWindowID
+    let pid: pid_t
+    /// 0 is the layer of ordinary windows; floating panels, the menu bar and the Dock sit higher.
+    let layer: Int
+    let isOnScreen: Bool
+    let alpha: Double
+    let size: CGSize
+    /// Nil without Screen Recording: macOS hides other apps' window names then.
+    let name: String?
+}
 
 /// A running app, as NSWorkspace lists it.
 struct RunningApp: Equatable {
@@ -31,19 +46,6 @@ struct AXWindowInfo: Equatable {
     let subrole: String?
     let title: String
     let isMinimized: Bool
-}
-
-/// A window as the window server lists it (`CGWindowListCopyWindowInfo` with `.optionAll`).
-struct ServerWindowInfo: Equatable {
-    let windowID: CGWindowID
-    let pid: pid_t
-    /// 0 is the layer of ordinary windows; floating panels, the menu bar and the Dock sit higher.
-    let layer: Int
-    let isOnScreen: Bool
-    let alpha: Double
-    let size: CGSize
-    /// Nil without Screen Recording: macOS hides other apps' window names then.
-    let name: String?
 }
 
 enum WindowRules {
@@ -84,8 +86,9 @@ enum WindowRules {
     ///
     /// - A window AX lists takes AX's entry: its title, minimized or not, on this desktop.
     /// - A window only the server lists is on another desktop when (1) it could be one, (2) the server shows it
-    ///   (`isOrderedIn`), or its app is hidden, since ⌘H orders an app's windows out, and (3) it is on some desktop
-    ///   (`isOnADesktop`). Its title is its name, or its app's name without Screen Recording.
+    ///   (`isOrderedIn`), or its app is hidden, since ⌘H orders an app's windows out (UNCONFIRMED: decision 33's
+    ///   known limit, settled by the S4 live gate's ⌘H line), and (3) it is on some desktop (`isOnADesktop`). Its
+    ///   title is its name, or its app's name without Screen Recording.
     /// - The app passes the two private lookups; each is asked only when the checks before it have passed.
     ///
     /// 2026-12-12 (S4 review H1) ← step (2) was not there: an ordered-out window that keeps its desktop (measured:

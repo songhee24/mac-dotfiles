@@ -102,7 +102,10 @@ final class WindowCatalog {
 
     /// Said once per app and list: the late answer held the keyboard for `axAnswerTimeout`.
     private func logNoAnswer(from app: RunningApp) {
-        log("list: \(app.name) did not answer AX within \(Self.axAnswerTimeout) s; its other windows here are left out")
+        // 2026-12-12 (S4 re-check LOW-3) ← "its other windows here are left out", which read as if the windows already
+        // listed were dropped too; only the ones not read yet are.
+        log("list: \(app.name) did not answer AX within \(Self.axAnswerTimeout) s; "
+            + "the rest of its windows here are left out")
     }
 }
 

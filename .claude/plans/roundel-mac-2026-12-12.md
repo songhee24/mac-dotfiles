@@ -180,7 +180,9 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     macOS 27.0.1 (looked up only, nothing called). A missing one is logged once and Roundel takes the public way.
     Amended 2026-12-12 (S4 review L4): seven now, with `SLSWindowIsOrderedIn` (decision 33), found the same way. And
     `_AXUIElementGetWindow` has no public way at all: without it AX's windows have no ids and are skipped, so the list
-    keeps only the windows on other desktops, and the recent order stays empty.
+    keeps only the windows on other desktops, and the recent order holds only the windows Roundel itself switched to
+    (the Switcher touches each window it focuses). (← S4 re-check LOW-2, 2026-12-12: said "the recent order stays
+    empty".)
 35. (S4, 2026-12-12) Recent order as built (D6). FocusTracker watches every regular app with one AXObserver for its
     focused window, and registers the destroyed notification on each window when it is first in use (only those are
     in RecentOrder). A focus change counts only in the front app: a background app focusing a window it opened is not
