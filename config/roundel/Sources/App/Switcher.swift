@@ -1,7 +1,9 @@
 import AppKit
+import Carbon.HIToolbox
 
 /// The app's half of a switch: it holds the switcher's state, decides what ⌥Tab does, gives each event to Core's
-/// `reduce`, and keeps the key tap on exactly while the wheel is open (decision 3).
+/// `reduce`, and keeps the key tap on from the hotkey until the wheel closes; a quick ⌥Tab turns it on and off inside
+/// the hotkey (decision 3; S3 re-check F2, 2026-12-12).
 ///
 /// S3 (2026-12-12): every effect is only a log line. S4 runs `focus`, S5 `show` / `redraw` / `hide`, S7 `run`.
 @MainActor
@@ -31,7 +33,14 @@ final class Switcher {
         // 2. An open wheel: its key tap is the one source of keys, so the hotkey is dropped, before any window list
         //    is made. Decision 28's table says when this becomes a `.tab`; the times let the live check decide.
         guard !state.isOpen else {
-            log("hotkey: dropped on an open wheel; " + Self.describe(pressedAt: pressedAt, tapOnSince: keyTap.onSince))
+            log("hotkey: dropped on an open wheel; "
+                + Self.describe(pressedAt: pressedAt, handledAt: GetCurrentEventTime(), tapOnSince: keyTap.onSince))
+            // 2026-12-12 (S3 re-check F3b): a tap whose port macOS has made invalid hears nothing, so the open wheel
+            // would stay open and drop every ⌥Tab from now on. It closes without switching instead.
+            if !keyTap.portIsValid {
+                log("hotkey: the key tap is gone, so the open wheel closes")
+                send(.escape)
+            }
             return
         }
 
@@ -58,13 +67,18 @@ final class Switcher {
         if wasOpen && !state.isOpen { keyTap.turnOff() }
     }
 
-    /// Both times of a dropped hotkey, and how far apart they are: pressed before the tap went on = a Tab the tap
-    /// could not hear; after = the same press heard twice (decision 28).
-    private static func describe(pressedAt: TimeInterval, tapOnSince: TimeInterval?) -> String {
-        let pressed = String(format: "pressed at %.3f s", pressedAt)
-        guard let tapOnSince else { return pressed + ", the tap has no on time" }
+    /// The times of a dropped hotkey, all on Carbon's event clock: pressed, handled (now) and the tap's on time
+    /// (decision 28). The press-to-tap gap alone cannot tell a Tab the tap missed from one heard twice, since Carbon
+    /// may stamp a queued press on arrival: the press was heard twice only when the tap's `tab` line is next to it
+    /// (rows ii and iii; S3 re-check F1, 2026-12-12).
+    private static func describe(
+        pressedAt: TimeInterval, handledAt: TimeInterval, tapOnSince: TimeInterval?
+    ) -> String {
+        let times = String(format: "pressed at %.3f s, handled at %.3f s", pressedAt, handledAt)
+        guard let tapOnSince else { return times + ", the tap has no on time" }
         let gap = Int(((pressedAt - tapOnSince) * 1000).rounded())
-        return pressed + String(format: ", tap on since %.3f s", tapOnSince) + " (\(gap >= 0 ? "+" : "")\(gap) ms)"
+        return times + String(format: ", tap on since %.3f s", tapOnSince)
+            + " (press minus tap on: \(gap >= 0 ? "+" : "")\(gap) ms)"
     }
 }
 
