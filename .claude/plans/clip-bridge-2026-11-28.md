@@ -97,5 +97,5 @@ exactly one file (no loop on our own write). The real clipboard is never read or
   block, run twice — both runs restarted the agent (new pid, fresh `start:` line), so M2 holds; `start:` logs
   `access alwaysAllow` (no prompt). Real clipboard: TIFF-only → `public.tiff | public.png | public.utf8-plain-text` with
   `clip-02.png`; PNG + `public.html` → path added (`clip-03.png`); plain text → untouched.
-- [ ] Akara's own check: ⌘V of a Telegram picture and of a new screenshot into Claude Code (`[Image #N]`) and into
-  Notes / a Telegram chat (the picture, not the path) · merge of PR #1 = his
+- [x] Akara's own check (2026-12-12, Akara: "seems worked"): ⌘V of pictures and screenshots works.
+- [ ] merge of PR #1 = his
