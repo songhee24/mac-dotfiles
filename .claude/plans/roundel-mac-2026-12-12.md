@@ -161,8 +161,12 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     overlay on Desktop 2, a hidden Keychain panel), so it was listed as on another desktop, a ghost. A window only the
     server lists now shows when (1) it could be on another desktop, (2) the window server shows it
     (`SLSWindowIsOrderedIn`, a third private SkyLight call; missing → yes) or its app is hidden, since ⌘H orders an
-    app's windows out, and (3) it is on some desktop. Each private lookup is asked only when the checks before it
-    passed (a test pins it for the desktop lookup).
+    app's windows out (UNCONFIRMED — nobody has read `SLSWindowIsOrderedIn` for a hidden app's windows yet), and (3) it
+    is on some desktop. Each private lookup is asked only when the checks before it passed (a test pins it for the
+    desktop lookup). Known limit (S4 re-check MEDIUM-1, coord 2026-12-12): for a HIDDEN app check (2) is skipped, so its
+    ordered-out overlays (Chrome's 1350 × 258) and inactive native tabs could come back as ghosts. The live gate's ⌘H
+    line settles it: if a hidden app's real windows read ordered-in = 1, drop the `app.isHidden ||` exception; if they
+    read 0, list for a hidden app only the windows an earlier list saw ordered in. Pin the chosen rule with a test.
 34. (S4, 2026-12-12) Focusing as built. Every window comes to the front through the SkyLight pair
     (`_SLPSSetFrontProcessWithOptions` with the window id, then the make-key event record twice via
     `SLPSPostEventRecordTo`), on this desktop too; then AX main + raise when AX knows the window (this desktop, or
@@ -247,7 +251,9 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
   - On Desktop 2, after ⌥Tab to A (behind B), A is in front, not only key.
   - A minimized window comes back (its entry says `minimized`; no `focus: AX unminimize failed` line), and so does
     one minimized on Desktop 2 when it is picked from Desktop 1.
-  - ⌘H an app with a window on each desktop: both are in `list:`, marked `app hidden`.
+  - ⌘H Chrome with a window on each desktop: `list:` holds exactly as many Chrome ids as Chrome's Window menu, each
+    marked `app hidden`, and no ghost (no 1350 × 258 overlay); log `SLSWindowIsOrderedIn` for one hidden window (it
+    decides D33's known limit).
   - A Ghostty or Finder window with 3 tabs is one entry.
   - A full-screen window is listed and switchable.
   - Telegram closed to the menu bar is not in `list:` (if it is: apply the ordered-in check also to AX windows that
