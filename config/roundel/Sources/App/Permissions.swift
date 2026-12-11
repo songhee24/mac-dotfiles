@@ -52,8 +52,11 @@ final class Permissions: NSObject {
             // is (checked 2026-12-12).
             _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
         }
+        // 2026-12-12 (S4): this line is also the one-time note that, without Screen Recording, a window on another
+        // desktop is listed under its app's name (macOS gives no window names then; WindowRules).
         log("permissions: Accessibility \(accessibilityIsGranted ? "granted" : "missing"), Screen Recording "
-            + (Permission.screenRecording.isGranted ? "granted" : "not granted (the wheel works without it)"))
+            + (Permission.screenRecording.isGranted ? "granted"
+                : "not granted (the wheel works without it; windows on another desktop show their app's name)"))
 
         accessibilityListObserver = DistributedNotificationCenter.default().addObserver(
             forName: Self.accessibilityListChanged, object: nil, queue: .main

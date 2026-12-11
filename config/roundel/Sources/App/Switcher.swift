@@ -2,20 +2,33 @@ import AppKit
 import Carbon.HIToolbox
 
 /// The app's half of a switch: it holds the switcher's state, decides what ⌥Tab does, gives each event to Core's
-/// `reduce`, and keeps the key tap on from the hotkey until the wheel closes; a quick ⌥Tab turns it on and off inside
-/// the hotkey (decision 3; S3 re-check F2, 2026-12-12).
+/// `reduce`, runs the effects, and keeps the key tap on from the hotkey until the wheel closes; a quick ⌥Tab turns it
+/// on and off inside the hotkey (decision 3; S3 re-check F2, 2026-12-12).
 ///
-/// S3 (2026-12-12): every effect is only a log line. S4 runs `focus`, S5 `show` / `redraw` / `hide`, S7 `run`.
+/// S4 (2026-12-12): the list is the real one (WindowCatalog in FocusTracker's recent order) and `focus` switches
+/// (WindowFocus). `show` / `redraw` / `hide` stay log lines until S5 draws the wheel, `run` until S7.
+/// (← S3: every effect was only a log line, and the list came from a closure that main.swift filled with placeholder
+/// windows: `git show bdd1911:config/roundel/Sources/App/Switcher.swift`.)
+///
+/// The file reads in the order of one ⌥Tab: the hotkey (Accessibility, the drop, the tap) · the list · reduce · the
+/// effects.
 @MainActor
 final class Switcher {
     private var state: SwitcherState = .closed
     private let keyTap: KeyTap
-    /// The windows for a wheel that opens, in recent order (decision 5).
-    private let windowsInRecentOrder: () -> [WindowEntry]
+    private let catalog: WindowCatalog
+    private let focusTracker: FocusTracker
+    private let windowFocus: WindowFocus
 
-    init(keyTap: KeyTap, windowsInRecentOrder: @escaping () -> [WindowEntry]) {
+    /// The list is built while the key tap holds the session's keyboard (decision 32); a build longer than this is
+    /// marked in the log. 0.1 s is about where a pause stops feeling instant.
+    private static let listBuildBudgetMs = 100.0
+
+    init(keyTap: KeyTap, catalog: WindowCatalog, focusTracker: FocusTracker, windowFocus: WindowFocus) {
         self.keyTap = keyTap
-        self.windowsInRecentOrder = windowsInRecentOrder
+        self.catalog = catalog
+        self.focusTracker = focusTracker
+        self.windowFocus = windowFocus
     }
 
     /// ⌥Tab, from the Carbon hotkey. `pressedAt`: the press's time on Carbon's event clock (seconds since startup).
@@ -45,7 +58,8 @@ final class Switcher {
         }
 
         // 3. A closed wheel opens: the tap goes on first, then ⌥ is read, then the list is made (S3 review M1).
-        //    Keys pressed meanwhile, such as a fast second Tab, wait in the tap and arrive in order.
+        //    Keys pressed meanwhile, such as a fast second Tab, wait in the tap and arrive in order. On a quick ⌥Tab
+        //    too: keys typed during the build then reach the window switched to (decision 32).
         //    2026-12-12 ← the list was made and the reducer had opened the wheel before the tap went on, so a fast
         //    second Tab became a second hotkey and was dropped
         //    (`git show 6283eff:config/roundel/Sources/App/Switcher.swift`).
@@ -53,18 +67,6 @@ final class Switcher {
         send(.hotkey(windows: windowsInRecentOrder(), optionIsDown: optionIsDown, mouse: NSEvent.mouseLocation))
         // A quick ⌥Tab (⌥ already up, or a tap that cannot run) switches at once and never opens the wheel.
         if !state.isOpen { keyTap.turnOff() }
-    }
-
-    func send(_ event: SwitcherEvent) {
-        let wasOpen = state.isOpen
-        let (newState, effects) = reduce(state, event)
-        state = newState
-        let done = effects.isEmpty ? "nothing" : effects.map(\.logText).joined(separator: ", ")
-        log("\(event.logText) → \(done) · \(state.logText)")
-
-        // The wheel has closed (a commit, Esc): its tap goes off. Only a closing step does that; a stray event on a
-        // closed wheel leaves the tap alone, as it may just have gone on for a wheel about to open.
-        if wasOpen && !state.isOpen { keyTap.turnOff() }
     }
 
     /// The times of a dropped hotkey, all on Carbon's event clock: pressed, handled (now) and the tap's on time
@@ -79,6 +81,45 @@ final class Switcher {
         let gap = Int(((pressedAt - tapOnSince) * 1000).rounded())
         return times + String(format: ", tap on since %.3f s", tapOnSince)
             + " (press minus tap on: \(gap >= 0 ? "+" : "")\(gap) ms)"
+    }
+
+    /// The windows for a wheel that opens, in recent order (decision 5), timed: it is built while the key tap holds
+    /// the session's keyboard, so its time is logged on every ⌥Tab, the quick ones too (decision 32).
+    private func windowsInRecentOrder() -> [WindowEntry] {
+        let started = DispatchTime.now()
+        let windows = focusTracker.order.ordered(catalog.windows())
+        let builtInMs = Double(DispatchTime.now().uptimeNanoseconds - started.uptimeNanoseconds) / 1_000_000
+
+        let overBudget = builtInMs > Self.listBuildBudgetMs ? ", OVER the \(Int(Self.listBuildBudgetMs)) ms budget" : ""
+        let windowsText = windows.map(\.logText).joined(separator: ", ")
+        log("list: \(windows.count) windows in \(String(format: "%.1f", builtInMs)) ms\(overBudget): \(windowsText)")
+        return windows
+    }
+
+    func send(_ event: SwitcherEvent) {
+        let wasOpen = state.isOpen
+        let (newState, effects) = reduce(state, event)
+        state = newState
+        let done = effects.isEmpty ? "nothing" : effects.map(\.logText).joined(separator: ", ")
+        log("\(event.logText) → \(done) · \(state.logText)")
+        for effect in effects { run(effect) }
+
+        // The wheel has closed (a commit, Esc): its tap goes off. Only a closing step does that; a stray event on a
+        // closed wheel leaves the tap alone, as it may just have gone on for a wheel about to open.
+        if wasOpen && !state.isOpen { keyTap.turnOff() }
+    }
+
+    private func run(_ effect: SwitcherEffect) {
+        switch effect {
+        case .focus(let entry):
+            windowFocus.focus(entry)
+            // At once, not only when the system's focus event comes (D22, S2 review): a second quick ⌥Tab right after
+            // this one must go back, not focus this window again.
+            focusTracker.touched(entry)
+        case .show, .redraw, .hide, .run:
+            // S5 draws the wheel, S7 runs the action keys; until then the log line is all they do.
+            break
+        }
     }
 }
 

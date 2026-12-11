@@ -8,18 +8,20 @@ func window(
     app: String = "App",
     pid: pid_t = 100,
     title: String = "",
-    minimized: Bool = false
+    minimized: Bool = false,
+    appHidden: Bool = false,
+    onAnotherDesktop: Bool = false
 ) -> WindowEntry {
     WindowEntry(
-        windowID: id, pid: pid, appName: app, bundleID: nil, title: title,
-        isMinimized: minimized, isAppHidden: false, isOnAnotherDesktop: false
+        windowID: id, pid: pid, appName: app, title: title,
+        isMinimized: minimized, isAppHidden: appHidden, isOnAnotherDesktop: onAnotherDesktop
     )
 }
 
 /// A running app that has no window (decision 5: such apps sit at the end of the list).
 func appWithoutWindows(_ app: String, pid: pid_t) -> WindowEntry {
     WindowEntry(
-        windowID: nil, pid: pid, appName: app, bundleID: nil, title: "",
+        windowID: nil, pid: pid, appName: app, title: "",
         isMinimized: false, isAppHidden: false, isOnAnotherDesktop: false
     )
 }

@@ -1,0 +1,150 @@
+import CoreGraphics
+
+// Which windows the wheel lists, from two sources merged by window id (decision 5: AltTab's defaults; S4).
+//
+// The file reads in the order a list is made:
+//   1. what the catalog read: the running apps, AX's windows, the window server's windows
+//   2. the rules: which apps, which AX windows, which window-server windows
+//   3. the merge
+//
+// Why two sources: AX describes a window well (role, title, minimized) but lists only the windows on the desktop on
+// screen and the minimized ones. The window server lists every window on every desktop, front to back, but cannot
+// tell a document window from a tooltip, and names windows only under Screen Recording. So AX gives the windows here,
+// and the window server adds the ones on other desktops.
+
+// MARK: - 1. What the catalog read
+
+/// A running app, as NSWorkspace lists it.
+struct RunningApp: Equatable {
+    let pid: pid_t
+    let name: String
+    /// Its activation policy is `.regular`: it has a Dock icon. Menu-bar apps, Roundel too, are `.accessory`.
+    let isRegular: Bool
+    let isHidden: Bool
+}
+
+/// A window as AX describes it: one on the desktop on screen, or a minimized one.
+struct AXWindowInfo: Equatable {
+    let windowID: CGWindowID
+    let pid: pid_t
+    let role: String?
+    let subrole: String?
+    let title: String
+    let isMinimized: Bool
+}
+
+/// A window as the window server lists it (`CGWindowListCopyWindowInfo` with `.optionAll`).
+struct ServerWindowInfo: Equatable {
+    let windowID: CGWindowID
+    let pid: pid_t
+    /// 0 is the layer of ordinary windows; floating panels, the menu bar and the Dock sit higher.
+    let layer: Int
+    let isOnScreen: Bool
+    let alpha: Double
+    let size: CGSize
+    /// Nil without Screen Recording: macOS hides other apps' window names then.
+    let name: String?
+}
+
+enum WindowRules {
+    // MARK: - 2. The rules
+
+    /// Whether the wheel lists any window of this app: only a regular app's. The catalog asks AX only where this
+    /// says yes, so the many menu-bar apps cost nothing on a ⌥Tab.
+    ///
+    /// 2026-12-12 (S4): the brief's `shows(role:subrole:isRegularApp:)` became this and `shows(role:subrole:)`: the
+    /// app is checked once, before any AX call, not with each window.
+    static func listsWindows(of app: RunningApp) -> Bool {
+        app.isRegular
+    }
+
+    /// Whether a window AX describes shows: a standard window or a dialog. Not a tooltip, a popover, a sheet (it is
+    /// part of its window), a palette, or a window of unknown kind.
+    ///
+    /// The names are AX's (HIServices, AXRoleConstants.h); Core keeps its own copies so it needs no AX, and
+    /// Tests/WindowRulesTests.swift checks them against the header.
+    static func shows(role: String?, subrole: String?) -> Bool {
+        guard role == windowRole, let subrole else { return false }
+        return shownSubroles.contains(subrole)
+    }
+
+    /// Whether a window only the window server lists can be one on another desktop: an ordinary window (layer 0),
+    /// not on screen, visible and not tiny. Whether it is on a desktop at all is asked last (`isOnADesktop`): a
+    /// window closed to the menu bar is still in the server's list, on no desktop.
+    private static func couldBeOnAnotherDesktop(_ window: ServerWindowInfo) -> Bool {
+        window.layer == ordinaryWindowLayer && !window.isOnScreen && window.alpha > 0
+            && window.size.width >= smallestWindowSide && window.size.height >= smallestWindowSide
+    }
+
+    // MARK: - 3. The merge
+
+    /// The wheel's windows, each once, in the window server's front-to-back order; windows AX lists that the server
+    /// does not (opened between the two reads) come last. RecentOrder keeps this order for windows never seen
+    /// focused, so right after launch the list is roughly recent first already.
+    ///
+    /// - A window AX lists takes AX's entry: its title, minimized or not, on this desktop.
+    /// - A window only the server lists is on another desktop when it could be one and `isOnADesktop` says so.
+    ///   Its title is its name, or its app's name without Screen Recording.
+    /// - `isOnADesktop` is asked only for those windows; the app passes the private desktop lookup.
+    static func merge(
+        apps: [RunningApp], axWindows: [AXWindowInfo], serverWindows: [ServerWindowInfo],
+        isOnADesktop: (CGWindowID) -> Bool
+    ) -> [WindowEntry] {
+        let listedApps = Dictionary(
+            apps.filter(listsWindows(of:)).map { ($0.pid, $0) }, uniquingKeysWith: { first, _ in first }
+        )
+
+        // AX's windows that show; every window AX listed is known to it, shown or not.
+        let axEntries = axWindows.compactMap { window -> (windowID: CGWindowID, entry: WindowEntry)? in
+            guard let app = listedApps[window.pid], shows(role: window.role, subrole: window.subrole)
+            else { return nil }
+            return (window.windowID, entry(window, of: app))
+        }
+        let axEntryByID = Dictionary(
+            axEntries.map { ($0.windowID, $0.entry) }, uniquingKeysWith: { first, _ in first }
+        )
+        let windowIDsAXKnows = Set(axWindows.map(\.windowID))
+
+        // The server's list, front to back: AX's entry where AX knows the window, else maybe a window on another
+        // desktop.
+        let inServerOrder = serverWindows.compactMap { window -> WindowEntry? in
+            if let axEntry = axEntryByID[window.windowID] { return axEntry }
+            guard !windowIDsAXKnows.contains(window.windowID), let app = listedApps[window.pid],
+                  couldBeOnAnotherDesktop(window), isOnADesktop(window.windowID)
+            else { return nil }
+            return entry(window, onAnotherDesktopOf: app)
+        }
+        let windowIDsTheServerLists = Set(serverWindows.map(\.windowID))
+        let onlyInAX = axEntries.filter { !windowIDsTheServerLists.contains($0.windowID) }.map { $0.entry }
+
+        return eachWindowOnce(inServerOrder + onlyInAX)
+    }
+
+    private static func entry(_ window: AXWindowInfo, of app: RunningApp) -> WindowEntry {
+        WindowEntry(
+            windowID: window.windowID, pid: app.pid, appName: app.name, title: window.title,
+            isMinimized: window.isMinimized, isAppHidden: app.isHidden, isOnAnotherDesktop: false
+        )
+    }
+
+    private static func entry(_ window: ServerWindowInfo, onAnotherDesktopOf app: RunningApp) -> WindowEntry {
+        let name = window.name.flatMap { $0.isEmpty ? nil : $0 }
+        return WindowEntry(
+            windowID: window.windowID, pid: app.pid, appName: app.name, title: name ?? app.name,
+            isMinimized: false, isAppHidden: app.isHidden, isOnAnotherDesktop: true
+        )
+    }
+
+    /// The first entry of each window id; a source may list a window twice. An entry without a window id (S7's apps
+    /// without windows) always stays: one nil must not stand for another app's.
+    private static func eachWindowOnce(_ entries: [WindowEntry]) -> [WindowEntry] {
+        var seen = Set<CGWindowID>()
+        return entries.filter { entry in entry.windowID.map { seen.insert($0).inserted } ?? true }
+    }
+
+    private static let windowRole = "AXWindow"
+    private static let shownSubroles: Set<String> = ["AXStandardWindow", "AXDialog"]
+    private static let ordinaryWindowLayer = 0
+    /// Smaller than any real window, larger than the 1-point helper windows some apps keep (2026-12-12).
+    private static let smallestWindowSide: CGFloat = 50
+}

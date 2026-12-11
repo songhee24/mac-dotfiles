@@ -18,10 +18,14 @@ func log(_ message: String) {
 }
 
 extension WindowEntry {
-    /// The window's id and its app's name; never its title.
+    /// The window's id, its app's name, and how it must be brought back (S4); never its title.
     var logText: String {
         guard let windowID else { return "\(appName) (no windows)" }
-        return "window \(windowID) of \(appName)"
+        let flags = [
+            isMinimized ? "minimized" : nil, isAppHidden ? "app hidden" : nil,
+            isOnAnotherDesktop ? "on another desktop" : nil,
+        ].compactMap { $0 }
+        return "window \(windowID) of \(appName)" + (flags.isEmpty ? "" : " (\(flags.joined(separator: ", ")))")
     }
 }
 
