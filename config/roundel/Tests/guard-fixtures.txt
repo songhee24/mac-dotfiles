@@ -1,0 +1,24 @@
+# Pins the "no AppKit in Sources/Core" guard of test.sh (review M1, 2026-12-12).
+# One line per spelling: the verdict, a TAB, then a Swift line. test.sh checks this file first:
+# the guard must catch every "forbidden" line and let every "allowed" line pass.
+forbidden	import AppKit
+forbidden	import Cocoa
+forbidden	    import AppKit
+forbidden	@preconcurrency import AppKit
+forbidden	@testable import AppKit
+forbidden	@_exported import Cocoa
+forbidden	@_implementationOnly import AppKit
+forbidden	@_spi(Private) import AppKit
+forbidden	public import AppKit
+forbidden	@preconcurrency internal import AppKit
+forbidden	import class AppKit.NSView
+forbidden	import struct Cocoa.NSRect
+forbidden	import AppKit.NSView
+forbidden	import AppKit // for NSView
+allowed	import CoreGraphics
+allowed	import Foundation
+allowed	import Darwin
+allowed	// import AppKit
+allowed	/// Points are in AppKit coordinates: import AppKit is not needed here.
+allowed	import AppKitLookalike
+allowed	let note = "import AppKit"

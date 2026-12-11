@@ -1,0 +1,20 @@
+# S7 actions
+- **Goal:** AltTab's in-switcher keys, and apps without windows.
+- **Create:** `Sources/App/WindowActions.swift` (close = AX close button; minimize/unminimize; full screen toggle = AX
+  attribute; quit app; hide/unhide app) · `WindowCatalog.swift` gains apps without windows (regular apps with no entry,
+  last; choosing one activates the app).
+- **Tests first** (reducer): W on the last window → empty wheel, commit does nothing; Q removes every slice of that app
+  after refresh; H keeps the slices, marked hidden; on a windowless-app slice W, M, F do nothing, Q and H work.
+- **Gate:** test.sh, then live on throwaway windows only (a new TextEdit or Finder window; never his work windows): each of
+  W M Q H F does what the same key does in AltTab.
+- **Done when:** the five keys are checked against AltTab live and any difference is written down.
+
+## Shared rules (every slice)
+- Never run rm or any delete command; leave temp files in place; use `git -C` and absolute paths.
+- Do not touch the running AltTab, clip-bridge or any LaunchAgent (S8 touches only Roundel's own).
+- Build with `xcrun swiftc` (the bare `swiftc` fails on this Mac).
+- Each file stays under about 400 lines and each type under about 150; split by meaning.
+- Dated why-comments; code laid out in the order things happen.
+- The repo is public: no ids, no personal paths beyond `$HOME`.
+- Tests first, one test then one piece of code. Gate by exit code, never by eyeballing output.
+- Plan: `.claude/plans/roundel-mac-2026-12-12.md` (decision log is binding; add a dated line for any deviation).
