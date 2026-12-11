@@ -95,7 +95,9 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
 - S1 core-wheel: slice geometry + paging + the test harness — gate `bash config/roundel/test.sh`
 - [x] S2 core-switcher: the ⌥/Tab state machine + recent order + list rules — same gate
   (2026-12-12: built on `feat/roundel-s2-core-switcher`; gate exit 0 twice, 86 tests in 14 suites; decisions 21–25.
-  Review round: M1 the refresh follows the chosen window, M2 the mouse test sharpened; 90 tests)
+  Review round: M1 the refresh follows the chosen window, M2 the mouse test sharpened; 90 tests; re-check round (Opus): the pick lands on the first window left after it, an app's first window
+  keeps the pick, 5 more pinned tests; 96 tests. ⏳ his OK: split Tests/SwitcherStateTests.swift (477 lines, past ~400) into
+  ListRefreshTests.swift as its own step)
 - S3 trigger: Roundel.app skeleton, signing, permissions, hotkey + tap, log only — gate + build + live key check
 - S4 switch: window list (both desktops), focus tracking, real switching, no wheel yet — gate + live switch check
 - S5 wheel: the A2 ring, mouse, click, 1–9, pages — gate + live look check against the prototype
