@@ -6,7 +6,7 @@
 (two Chrome windows = two slices; windows from BOTH desktops), recent first. Tab / ⇧Tab / mouse / 1–9 / click pick,
 releasing ⌥ switches, Esc cancels. W M Q H F act on the chosen window as in AltTab. AltTab still works on ⌘Tab. Roundel
 sits at 0.0 % CPU when idle (`ps -o %cpu=` after 60 s). `bash config/roundel/test.sh` exits 0. Each slice has had a
-separate Fable review. `restore.sh` removes it.
+separate review (← 2026-12-12: said "Fable review"; reviewers are Opus agents since D26). `restore.sh` removes it.
 
 **Why (Akara, 2026-12-12):** "A and if i will have two google chome windows need to show them inside that our should
 work fully as current installed alt+tab". Look = variant A2 of `config/roundel/prototype/roundel-prototype.html`.
@@ -107,7 +107,8 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
 - macOS 27 may ask again for Screen Recording; the preview then falls back to the icon.
 
 ## His answers (2026-12-12, before S1)
-- D16 Go and who merges → marathon: the session merges each slice's PR after its gate + Fable review (his pick).
+- D16 Go and who merges → marathon: the session merges each slice's PR after its gate + a separate review (his pick;
+  ← 2026-12-12: said "Fable review"; Opus reviewers since D26).
 - D17 Local signing certificate → yes (his pick); creating it in Keychain Access is his 1-minute step — until it exists
   `build.sh` signs ad-hoc and the two permissions need re-clicks after a rebuild.
 - D17 done (2026-12-12 ~02:0x): "Roundel Local Signing" exists in his login keychain, self-signed and NOT trusted
@@ -116,7 +117,7 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
   across rebuilds. UNCONFIRMED until S3: that TCC keeps the grants for a not-trusted leaf.
 - D18 Centre preview → a still picture per chosen window (his pick), as decision 10.
 
-- D26 Models (2026-12-12 ~02:3x, Akara: "in this app use fully opus" · "opus only for this session wheel app because its not too hard") → every builder AND reviewer of this app is an Opus
+- D26 Models (2026-12-12 ~02:0x, Akara: "in this app use fully opus" · "opus only for this session wheel app because its not too hard") → every builder AND reviewer of this app is an Opus
   agent from S2's re-check on; the reviewer stays a separate agent from the builder (author ≠ reviewer). S1 and S2's first
   rounds ran on Fable before this; S2's review fixes, already running on Fable, finish as they are.
 
