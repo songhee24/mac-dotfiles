@@ -179,6 +179,16 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     UNCONFIRMED why: the login keychain read as unlocked right after, and the same signing ran without a dialog at
     03:50 and 04:04. His step: one `bash config/roundel/test.sh` at the Mac, and "Always Allow" if the dialog shows.
 
+37. (coord, 2026-12-12 04:3x) Away mode. At 04:17 `codesign --sign "Roundel Local Signing"` (S4's test run) raised a
+    keychain dialog while his screen was LOCKED (the keychain itself has no timeout; the key most likely needs a one-time
+    "Always Allow" for codesign — UNCONFIRMED; 03:50 and 04:04 signed without a dialog). Nobody can answer a dialog behind
+    the lock, so while he is away every builder and reviewer runs the gate as
+    `ROUNDEL_SIGNING_IDENTITY="No such identity" bash config/roundel/test.sh`: the two identity checks fail by
+    construction and are accepted ONLY in away mode; everything else must pass. Merges continue on that gate, since
+    build.sh's signing path is unchanged since S3 (where the full gate passed twice). At the Mac: answer "Always Allow"
+    once (or run `security set-key-partition-list -S apple-tool:,apple:,codesign: -s -l "Roundel Local Signing"` and
+    type the login password himself), then the full gate runs before the live checks.
+
 ## Slices (one PR each, in order; briefs in `.claude/plans/roundel/`)
 - S1 core-wheel: slice geometry + paging + the test harness — gate `bash config/roundel/test.sh`
 - [x] S2 core-switcher: the ⌥/Tab state machine + recent order + list rules — same gate
