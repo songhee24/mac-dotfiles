@@ -1,0 +1,82 @@
+> Status: 🚧 In progress — MARATHON (Akara's go 2026-12-12 ~01:40: "Go, marathon (Recommended)"); slices S1→S8 in order
+
+# Roundel for Mac: Alt+Tab as a wheel (2026-12-12)
+
+**Finish line:** after `bash install.sh`, holding ⌥ and pressing Tab opens the A2 wheel with one slice per window
+(two Chrome windows = two slices; windows from BOTH desktops), recent first. Tab / ⇧Tab / mouse / 1–9 / click pick,
+releasing ⌥ switches, Esc cancels. W M Q H F act on the chosen window as in AltTab. AltTab still works on ⌘Tab. Roundel
+sits at 0.0 % CPU when idle (`ps -o %cpu=` after 60 s). `bash config/roundel/test.sh` exits 0. Each slice has had a
+separate Fable review. `restore.sh` removes it.
+
+**Why (Akara, 2026-12-12):** "A and if i will have two google chome windows need to show them inside that our should
+work fully as current installed alt+tab". Look = variant A2 of `config/roundel/prototype/roundel-prototype.html`.
+Planned by a Fable planner; coordinator corrections marked "(coord)".
+
+## Decision log (each one reversible)
+1. Code lives in `config/roundel/`: `Sources/Core` (pure Swift, no AppKit) and `Sources/App` (AppKit, AX,
+   ScreenCaptureKit). Built with plain `xcrun swiftc` over the file lists, like clip-bridge. No SwiftPM, no Xcode.
+2. Tests: `bash config/roundel/test.sh` compiles `Sources/Core` + `Tests` into one check program; its exit code is the
+   result. S1 first probes Swift Testing (in the Command Line Tools; XCTest is not); if it fails, a tiny `check()` harness.
+3. Trigger: a Carbon hotkey for ⌥Tab opens the wheel. One event tap exists but is enabled only while the wheel is open
+   (Tab, ⇧Tab, digits, Esc, action keys, ⌥ release). Idle = no callbacks. Keys matched by key code (Russian layout safe).
+4. ⌥ already up when the wheel opens (a quick ⌥Tab) = switch to the previous window at once, as Alt+Tab does.
+5. (coord) Windows from ALL desktops, all screens, minimized, hidden and full-screen included, apps without windows at the
+   end, recent first, tabs not split — AltTab's defaults, read from its source (`src/preferences/Preferences.swift`
+   lines 12–65, main 2026-12-12); his AltTab plist overrides none of them. He uses 2 desktops since 2026-12-12.
+   Discovery: AX per app + `CGWindowListCopyWindowInfo(.optionAll)` for windows on the other desktop; ids via the private
+   `_AXUIElementGetWindow`; focusing a window on the other desktop via the private SkyLight calls AltTab uses
+   (`_SLPSSetFrontProcessWithOptions` + `SLPSPostEventRecordTo`) — written fresh (AltTab is GPL-3), proved live in S4.
+6. Recent order is kept by events only: NSWorkspace app activation plus one AXObserver per app (focused window changed,
+   window destroyed). No timers.
+7. Keys as in AltTab: W close, M minimize/unminimize, F full screen, Q quit app, H hide/show app, Esc cancel, ← → cycle,
+   Space commits. After W/M/Q/H the wheel stays open and refreshes. AltTab's search (S) is left out (a Pro feature).
+8. Left out of v1: AltTab's blacklist, search, drag-and-drop, appearance settings, a settings window. Constants sit in
+   one `Settings.swift`.
+9. Mouse as in the prototype: direction from the wheel's centre picks, 46 pt dead zone, the mouse picks only after it has
+   moved since the wheel opened; a click commits.
+10. Preview = one fresh still of the chosen window (ScreenCaptureKit) when the slice is chosen; the last picture stays
+    until the new one arrives, late answers dropped, no video stream. No Screen Recording or minimized → the app icon.
+11. Identity: bundle id `com.mac-dotfiles.roundel`, `~/Applications/Roundel.app`, LaunchAgent label the same. Signed with
+    a keychain identity "Roundel Local Signing" when it exists, else ad-hoc; rebuilt only when the sources changed (hash in
+    the bundle), so a plain `install.sh` run keeps the permissions.
+12. No permanent menu-bar item: a status item only while a permission is missing (click → the right Settings pane).
+    Quit = `launchctl bootout`, written in the README.
+13. The wheel is a non-activating panel on the screen that holds the mouse; it never takes focus from the front app.
+14. Base: S1–S7 touch only `config/roundel/` and branch from `main`; S8 edits install.sh / restore.sh / README and needs
+    PR #1 (clip-bridge) merged first, or stacks on `feat/clip-bridge`.
+15. (coord) ⌥Tab: free today — OmniWM, whose saved config binds ⌥Tab (focusPrevious) and ⌥1…9 (workspaces), is off since
+    2026-10-08 (not running, not a login item). If OmniWM is turned on again, those keys clash; S8 notes it in the README.
+
+16b. (coord) The look prototype stays in the repo (`config/roundel/prototype/`) as S5's spec until S5's look check passes;
+    then it moves to a throwaway branch `prototype/roundel-wheel` (prototype rule), with a pointer here.
+
+## Slices (one PR each, in order; briefs in `.claude/plans/roundel/`)
+- S1 core-wheel: slice geometry + paging + the test harness — gate `bash config/roundel/test.sh`
+- S2 core-switcher: the ⌥/Tab state machine + recent order + list rules — same gate
+- S3 trigger: Roundel.app skeleton, signing, permissions, hotkey + tap, log only — gate + build + live key check
+- S4 switch: window list (both desktops), focus tracking, real switching, no wheel yet — gate + live switch check
+- S5 wheel: the A2 ring, mouse, click, 1–9, pages — gate + live look check against the prototype
+- S6 preview: the centre's window picture — gate + live check with and without Screen Recording
+- S7 actions: W M Q H F + apps without windows — gate + live check on throwaway windows
+- S8 packaging: install.sh, restore.sh, README, LaunchAgent — gate + install twice + idle CPU
+
+## Risks
+- Focusing a window on the other desktop needs private SkyLight calls; S4 proves it live (fallback: activate the app and
+  let macOS switch desktops, then AX raise).
+- An ad-hoc build loses both permissions on every code change; the local certificate (question 2) avoids that.
+- Secure keyboard entry (password fields) hides key events from the tap: the wheel could miss the ⌥ release; a click or
+  Esc still closes it. S3 measures this.
+- macOS 27 may ask again for Screen Recording; the preview then falls back to the icon.
+
+## His answers (2026-12-12, before S1)
+- D16 Go and who merges → marathon: the session merges each slice's PR after its gate + Fable review (his pick).
+- D17 Local signing certificate → yes (his pick); creating it in Keychain Access is his 1-minute step — until it exists
+  `build.sh` signs ad-hoc and the two permissions need re-clicks after a rebuild.
+- D18 Centre preview → a still picture per chosen window (his pick), as decision 10.
+
+## Open questions for Akara (answered above)
+1. Go, and marathon for this run (I merge each slice's PR after its tests + Fable review) or you merge each PR?
+2. Create a local signing certificate once in Keychain Access (about a minute), so rebuilds keep the permissions?
+   (Recommended: yes. Otherwise two clicks after every code change.)
+3. Is a fresh still picture per chosen window enough for the centre preview, or must it move like a video?
+   (Recommended: the still.)
