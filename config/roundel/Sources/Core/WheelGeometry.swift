@@ -51,4 +51,12 @@ enum WheelGeometry {
         let centre = CGFloat(index) * sliceWidth
         return SliceAngles(start: centre - sliceWidth / 2, centre: centre, end: centre + sliceWidth / 2)
     }
+
+    /// The point `radius` away from `centre` at `degrees` clockwise from straight up, y growing upward: where the
+    /// wheel draws an icon or a divider (S5, 2026-12-12). The inverse of `sliceIndex(at:)`'s direction, so a slice's
+    /// icon point lies in that slice.
+    static func point(atDegrees degrees: CGFloat, radius: CGFloat, centre: CGPoint) -> CGPoint {
+        let radians = degrees * .pi / 180
+        return CGPoint(x: centre.x + radius * sin(radians), y: centre.y + radius * cos(radians))
+    }
 }

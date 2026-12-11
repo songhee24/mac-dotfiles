@@ -16,4 +16,8 @@ enum Settings {
 
     /// Width and height of the square that holds the wheel.
     static let wheelSize: CGFloat = 500
+
+    /// The centre shows at most this many characters of the chosen window's title; a longer one is cut to one less
+    /// and "…" (S5, 2026-12-12; the prototype's `title.length > 30 ? title.slice(0, 29) + "…"`).
+    static let centreTitleLength = 30
 }

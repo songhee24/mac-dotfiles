@@ -215,6 +215,46 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
       for windows that passed every check before it.
     - L5: the focus step logs its own time, `focus: done in X ms`: it runs with the key tap on, so a quick ⌥Tab holds
       the keyboard for the `list:` time plus this one, and a commit for this one.
+39. (S5, 2026-12-12) The wheel as built:
+    - Core `WheelPicture` is all the views draw. Its slices carry the pid, the number (the place in the whole list,
+      so page 2 starts at 13), the badge (WindowBadges over the whole list) and the angles. The centre carries the
+      app name and the title. The page dots are empty for one page. A title longer than `Settings.centreTitleLength`
+      (30) is cut to 29 characters and "…". It counts Characters, where the prototype counts UTF-16 units, so an emoji
+      is never split. `WheelGeometry.point(atDegrees:radius:centre:)` places icons and dividers; a test pins that
+      each slice's icon point picks that slice.
+    - The views draw in `draw(_:)` with Core Graphics, so `cacheDisplay` captures them offscreen:
+      `WheelPanel` (+ `WheelOverlay`), `WheelView` (+ `RingDrawing`), `SliceView`, `CentreView`. A fifth file,
+      `WheelDrawing.swift`, holds what three views share (hex colours, `drawText`). The look's numbers sit in each
+      view's `Look` enum. Settings keeps only the numbers Core uses (decision 8).
+    - No flicker: the views live as long as the panel, and a redraw updates them in place. The slice boxes move only
+      when the slice count changes. A slice or the centre redraws only when its content changes, so the icons are
+      kept per open wheel (`NSRunningApplication.icon` returns a new image on every call). The panel is drawn and
+      flushed before it is ordered in.
+    - The panel: borderless, `.nonactivatingPanel`, never key or main, level `.screenSaver`, on all desktops and over
+      full-screen apps, no shadow and no animation. It covers the screen that holds the mouse, with the wheel centred.
+    - The mouse: an always-active tracking area on the overlay, which takes every hit. A move or drag sends
+      `.mouseAt(NSEvent.mouseLocation, …)`, the reading the hotkey takes for `restingMouse`, so D9's "only after it
+      moved" holds. A click commits on the mouse-up; the mouse-down is swallowed, so the app switched to gets no lone
+      mouse-up. A mouse move that changes nothing is not logged.
+    - `config/roundel/tools/render-wheel.sh` draws the wheel into a PNG from his sample windows without starting
+      Roundel. test.sh does not run it.
+40. (S5, 2026-12-12) Look choices and differences from the prototype, all UNCONFIRMED until his live look check:
+    - The dim: the brief asks for a light dim, but the prototype's A2 has none (its overlay class `a2` matches no CSS
+      rule). Native uses variant A's rgba(5,8,14,.35). For no dim: `WheelOverlay.dim` at alpha 0.
+    - The centre's picture slot shows the app's icon at 64 pt until S6. The prototype draws a light stand-in card with
+      a 26 pt icon in its corner.
+    - The rim glow: Core Graphics has no blur, so it is 9 nested round-capped strokes whose alphas add up to the σ 3
+      blur's profile. It is not cut off: the prototype's filter region (the arc's box + 10 %) cuts the blur on the
+      flat side of the top, bottom, left and right slices.
+    - A page with one slice (the 13th window): the prototype draws no wedge (the sector's two ends meet, so the arc
+      vanishes) and a 4° rim on the wrong side (large-arc flag 0). Native lights the whole ring and draws a 356° rim,
+      with its gap and the one divider at the bottom (`prototype/native-wheel-s5-page2.png`).
+    - Measured on the two renders (sRGB): the ring, centre and wedge are within 1–3 units of the prototype, the glow's
+      middle within 7 (85,112,151 against 88,115,158). The background differs only by the dim.
+    - Icons cost about 8 ms per app the first time in the process (65 ms in one cold run), so the first ⌥Tab after
+      login may show late. If it does, look the icons up once at launch.
+    - Mouse-moved events reaching a never-key panel through the tracking area, and no old wheel shown for a frame on
+      open, are UNCONFIRMED until the live check.
 
 ## Slices (one PR each, in order; briefs in `.claude/plans/roundel/`)
 - S1 core-wheel: slice geometry + paging + the test harness — gate `bash config/roundel/test.sh`
@@ -270,6 +310,24 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
   - The focus calls work: no `private call … not found` and no `the private SkyLight calls did not work` line; if one
     shows, the fallback is in use, and it is written here (decision 34).
 - S5 wheel: the A2 ring, mouse, click, 1–9, pages — gate + live look check against the prototype
+  (2026-12-12: built; native render saved; live look check open. The live-check commit ticks this line. On
+  `feat/roundel-s5-wheel`, first the S4 re-check fixes (LOW-1 test, LOW-2 and LOW-3 wording, MEDIUM-1 marks), then the
+  slice. The away-mode gate (decision 37), twice: 145 tests in 25 suites pass. 9 of the 11 bundle checks pass; only the
+  two identity checks fail. Roundel.app was built ad-hoc and never started. The renders in `config/roundel/prototype/`:
+  `native-wheel-s5.png` (his 12 sample windows, the second chosen), `prototype-a2-s5.png` (the prototype in headless
+  Chrome, the same state) and `native-wheel-s5-page2.png` (13 windows, page 2). Draw again with
+  `bash config/roundel/tools/render-wheel.sh [out.png] [chosen index] [window count]`. Decisions 39–40.) The live gate:
+  - Side by side with `prototype-a2-s5.png`: colours, radii, the wedge and its glowing rim, icon sizes, numbers,
+    badges, the centre's name and title, the page dots.
+  - The dim: light as built, or none as in the prototype's A2 (decision 40).
+  - The slice count follows the window count. With 13 or more windows, Tab past 12 shows page 2 and the dots follow.
+  - Mouse: moving picks by direction from the centre, and within 46 pt of the centre the pick stays. A mouse that has
+    not moved since ⌥Tab picks nothing (D9). A click switches.
+  - No flicker: hold ⌥ and Tab fast round all the slices. On open, no old wheel shows for a frame.
+  - It never takes the focus: while it is open the front window stays key, and after Esc typing lands there.
+  - It opens on the screen that holds the mouse, centred, and over a full-screen app too.
+  - The first ⌥Tab after login opens without a visible delay (icon cost, decision 40).
+  - ⌘Tab still opens AltTab. `ps -o %cpu=` shows 0.0 after 60 s idle.
 - S6 preview: the centre's window picture — gate + live check with and without Screen Recording
 - S7 actions: W M Q H F + apps without windows — gate + live check on throwaway windows
 - S8 packaging: install.sh, restore.sh, README, LaunchAgent — gate + install twice + idle CPU

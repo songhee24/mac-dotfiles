@@ -6,7 +6,10 @@ import Carbon.HIToolbox
 /// on and off inside the hotkey (decision 3; S3 re-check F2, 2026-12-12).
 ///
 /// S4 (2026-12-12): the list is the real one (WindowCatalog in FocusTracker's recent order) and `focus` switches
-/// (WindowFocus). `show` / `redraw` / `hide` stay log lines until S5 draws the wheel, `run` until S7.
+/// (WindowFocus). S5 (2026-12-12): `show` / `redraw` / `hide` put the wheel on screen (WheelPanel), whose mouse moves
+/// and clicks come back here as events; `run` stays a log line until S7.
+/// (← S4: `show` / `redraw` / `hide` were log lines only:
+/// `git show dd3607a:config/roundel/Sources/App/Switcher.swift`.)
 /// (← S3: every effect was only a log line, and the list came from a closure that main.swift filled with placeholder
 /// windows: `git show bdd1911:config/roundel/Sources/App/Switcher.swift`.)
 ///
@@ -19,16 +22,21 @@ final class Switcher {
     private let catalog: WindowCatalog
     private let focusTracker: FocusTracker
     private let windowFocus: WindowFocus
+    private let wheelPanel: WheelPanel
 
     /// The list is built while the key tap holds the session's keyboard (decision 32); a build longer than this is
     /// marked in the log. 0.1 s is about where a pause stops feeling instant.
     private static let listBuildBudgetMs = 100.0
 
-    init(keyTap: KeyTap, catalog: WindowCatalog, focusTracker: FocusTracker, windowFocus: WindowFocus) {
+    init(
+        keyTap: KeyTap, catalog: WindowCatalog, focusTracker: FocusTracker, windowFocus: WindowFocus,
+        wheelPanel: WheelPanel
+    ) {
         self.keyTap = keyTap
         self.catalog = catalog
         self.focusTracker = focusTracker
         self.windowFocus = windowFocus
+        self.wheelPanel = wheelPanel
     }
 
     /// ⌥Tab, from the Carbon hotkey. `pressedAt`: the press's time on Carbon's event clock (seconds since startup).
@@ -101,8 +109,11 @@ final class Switcher {
         let wasOpen = state.isOpen
         let (newState, effects) = reduce(state, event)
         state = newState
-        let done = effects.isEmpty ? "nothing" : effects.map(\.logText).joined(separator: ", ")
-        log("\(event.logText) → \(done) · \(state.logText)")
+        // 2026-12-12 (S5): a mouse move that changes no pick is not written; the mouse sends dozens a second.
+        if !(event.isMouseMove && effects.isEmpty) {
+            let done = effects.isEmpty ? "nothing" : effects.map(\.logText).joined(separator: ", ")
+            log("\(event.logText) → \(done) · \(state.logText)")
+        }
         for effect in effects { run(effect) }
 
         // The wheel has closed (a commit, Esc): its tap goes off. Only a closing step does that; a stray event on a
@@ -120,8 +131,14 @@ final class Switcher {
             focusTracker.touched(entry)
             // The key tap is still on, so this step holds the keyboard too (S4 review L5, decision 38).
             log("focus: done in \(String(format: "%.1f", Self.milliseconds(since: started))) ms")
-        case .show, .redraw, .hide, .run:
-            // S5 draws the wheel, S7 runs the action keys; until then the log line is all they do.
+        case .show:
+            if let wheel = state.openWheel { wheelPanel.show(WheelPicture(of: wheel)) }
+        case .redraw:
+            if let wheel = state.openWheel { wheelPanel.redraw(WheelPicture(of: wheel)) }
+        case .hide:
+            wheelPanel.hide()
+        case .run:
+            // S7 runs the action keys; until then the log line is all it does.
             break
         }
     }
@@ -134,7 +151,19 @@ final class Switcher {
 
 private extension SwitcherState {
     var isOpen: Bool {
-        if case .open = self { return true }
+        openWheel != nil
+    }
+
+    /// The wheel on screen; nil when closed. A `show` or `redraw` effect comes with an open state (reduce).
+    var openWheel: OpenWheel? {
+        if case .open(let wheel) = self { return wheel }
+        return nil
+    }
+}
+
+private extension SwitcherEvent {
+    var isMouseMove: Bool {
+        if case .mouseAt = self { return true }
         return false
     }
 }
