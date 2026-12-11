@@ -1,12 +1,13 @@
 import AppKit
 import Carbon.HIToolbox
 
-/// The key tap of the open wheel (decision 3). It is on only while the wheel is open; then it reports the wheel's
-/// keys (WheelKeys) and ⌥ released, and swallows every key, so nothing typed leaks to the front app.
+/// The key tap of the open wheel (decision 3). It is on from the hotkey until the wheel closes; a quick ⌥Tab turns
+/// it on and off inside the hotkey (S3 re-check F2, 2026-12-12). While on, it reports the wheel's keys (WheelKeys)
+/// and ⌥ released, and swallows every key, so nothing typed leaks to the front app.
 /// Off, it costs nothing: macOS does not call a tap that is off, so an idle Roundel gets no callbacks.
 ///
 /// It needs Accessibility (an active tap may swallow keys). The file reads in the order of its life: made (off) ·
-/// turned on as the wheel opens · one event at a time · turned off as the wheel closes.
+/// turned on as ⌥Tab comes in · one event at a time · turned off as the wheel closes.
 ///
 /// 2026-12-12 (S3): its own type, split out of HotkeyTrigger, which had grown past ~150 lines.
 @MainActor
@@ -16,11 +17,13 @@ final class KeyTap {
 
     private var tap: CFMachPort?
     private var tapSource: CFRunLoopSource?
-    /// On exactly while the wheel is open: the Switcher turns it on and off with the wheel.
+    /// On from the hotkey until the wheel closes (a quick ⌥Tab: on and off inside the hotkey); the Switcher does both.
     private(set) var isOn = false
     /// When the tap last went on, on Carbon's event clock (seconds since startup), the clock of the hotkey's event
     /// time too: a hotkey dropped on an open wheel is logged against it (decision 28).
     private(set) var onSince: TimeInterval?
+    /// Whether macOS still has the tap: a tap whose port it has made invalid hears nothing (S3 re-check F3b).
+    var portIsValid: Bool { tap.map { CFMachPortIsValid($0) } ?? false }
 
     /// Whether ⌥ is held now, as the login session sees it: the same state the tap's events carry.
     static func optionIsDown() -> Bool {
@@ -58,18 +61,18 @@ final class KeyTap {
         let newSource = CFMachPortCreateRunLoopSource(nil, newTap, 0)
         CFRunLoopAddSource(CFRunLoopGetMain(), newSource, .commonModes)
         (tap, tapSource) = (newTap, newSource)
-        log("key tap: made, off until the wheel opens")
+        log("key tap: made, off until ⌥Tab")
         return true
     }
 
     // MARK: - On while the wheel is open
 
-    /// Turns the tap on as a wheel opens, then reads ⌥. Returns false when the wheel cannot go on: ⌥ is up already
+    /// Turns the tap on as ⌥Tab comes in, then reads ⌥. Returns false when the wheel cannot go on: ⌥ is up already
     /// (its release came before the tap was on), or the tap cannot run, so nothing would hear the release. The
     /// caller then takes ⌥ as up, and the switch ends at once.
     func turnOn() -> Bool {
         guard makeIfAllowed(), let tap else { return false }
-        guard enable(tap) else {
+        guard enable(tap) || remadeAndEnabled(replacing: tap) else {
             log("key tap: macOS would not turn it on")
             return false
         }
@@ -83,6 +86,14 @@ final class KeyTap {
     private func enable(_ tap: CFMachPort) -> Bool {
         CGEvent.tapEnable(tap: tap, enable: true)
         return CGEvent.tapIsEnabled(tap: tap)
+    }
+
+    /// 2026-12-12 (S3 re-check F3a): a tap macOS will not turn on is made once more. Its port is still valid, so
+    /// makeIfAllowed alone would keep the refused tap for good.
+    private func remadeAndEnabled(replacing refused: CFMachPort) -> Bool {
+        CFMachPortInvalidate(refused)
+        guard makeIfAllowed(), let tap else { return false }
+        return enable(tap)
     }
 
     /// One event from the tap; true swallows it, so the front app never sees it.

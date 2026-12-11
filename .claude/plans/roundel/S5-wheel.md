@@ -20,3 +20,13 @@
 - The repo is public: no ids, no personal paths beyond `$HOME`.
 - Tests first, one test then one piece of code. Gate by exit code, never by eyeballing output.
 - Plan: `.claude/plans/roundel-mac-2026-12-12.md` (decision log is binding; add a dated line for any deviation).
+
+## First steps, from the S4 re-check (2026-12-12; small, do them before the wheel)
+- LOW-1: add `aHiddenAppsWindowOnNoDesktopIsLeftOut` to `WindowRulesTests.swift` (hidden Telegram, a server window on no
+  desktop, ordered out → the list is empty); it pins check (3) for hidden apps (today a mutation passes all tests).
+- LOW-2: `PrivateAPI.swift:12-13` + plan D34: without `_AXUIElementGetWindow` "the recent order holds only the windows
+  Roundel itself switched to" (not "stays empty").
+- LOW-3: `WindowRules.swift:5-6` header order = "the window server's windows, the running apps, AX's windows";
+  `WindowCatalog.swift:105` "the rest of its windows here are left out".
+- MEDIUM-1 (docs only): mark "⌘H orders all of an app's windows out" (`PrivateAPI.swift:33-34`, `WindowRules.swift:87`)
+  and "they keep their desktop" (`WindowRulesTests.swift:234`) as UNCONFIRMED, pointing to D33's known limit.

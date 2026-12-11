@@ -251,6 +251,8 @@ private func indexChosenAfterRefresh(_ wheel: OpenWheel, windows: [WindowEntry])
 /// The switch itself: focus the chosen window, then take the wheel away. An empty wheel only hides.
 /// The window moves to the front of the recent order by the focus event that follows (decision 6,
 /// `RecentOrder.touched`), not here.
+/// 2026-12-12 (S4, decision 35): the app's Switcher also touches it the moment it runs `focus`
+/// (FocusTracker.touched), so a second quick ⌥Tab never waits for that event (D22's S2-review amendment).
 private func commit(_ wheel: OpenWheel) -> SwitcherStep {
     guard let chosen = wheel.chosen else { return (.closed, [.hide]) }
     return (.closed, [.focus(chosen), .hide])

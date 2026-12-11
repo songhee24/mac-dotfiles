@@ -26,6 +26,8 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
    Discovery: AX per app + `CGWindowListCopyWindowInfo(.optionAll)` for windows on the other desktop; ids via the private
    `_AXUIElementGetWindow`; focusing a window on the other desktop via the private SkyLight calls AltTab uses
    (`_SLPSSetFrontProcessWithOptions` + `SLPSPostEventRecordTo`) — written fresh (AltTab is GPL-3), proved live in S4.
+   As built, with three more private calls and SkyLight for every window: decisions 33–35 (S4, 2026-12-12; the third
+   call came with the S4 review, decision 33).
 6. Recent order is kept by events only: NSWorkspace app activation plus one AXObserver per app (focused window changed,
    window destroyed). No timers.
 7. Keys as in AltTab: W close, M minimize/unminimize, F full screen, Q quit app, H hide/show app, Esc cancel, ← → cycle,
@@ -68,7 +70,8 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
 22. (S2, 2026-12-12) The reducer does not keep the recent order. Commit emits `focus(window)` then `hide`; the window
     moves to the front through the focus event that follows (decision 6 → `RecentOrder.touched`). The `hotkey` event
     carries the list already ordered, plus the pointer's place: a mouse resting where the wheel opens picks nothing
-    until it reports a different place (decision 9).
+    until it reports a different place (decision 9). (S4, 2026-12-12: the app's Switcher also touches the window the
+    moment it runs `focus`, so a second quick ⌥Tab never waits for that event; decision 35.)
 23. (S2, 2026-12-12) Shapes the brief left open: `WindowEntry.windowID` is nil for an app without windows (so "app
     without windows" is not a separate flag), and it carries `bundleID`; `RecentOrder` is keyed by window id only, apps
     without windows keep their input order at the end; a badge's n follows the window id within one pid (an older
@@ -131,6 +134,85 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     - A tap that won't come back on after macOS turned it off closes the open wheel with Esc rather than a guessed
       ⌥ release, so nothing gets switched to that wasn't picked.
     - Log lines carry milliseconds (M1).
+32. (S4, 2026-12-12; S3 re-check F2) The key tap stays on through the window-list build on a quick ⌥Tab too (decision
+    3's "only while the wheel is open" reads "from the hotkey until the wheel closes"). So the build pauses the whole
+    session's keyboard on every ⌥Tab: keys typed meanwhile wait in the tap and, after a quick ⌥Tab, reach the window
+    switched to (UNCONFIRMED until the live check). Its budget is 100 ms, about where a pause stops feeling instant:
+    every ⌥Tab logs `list: N windows in X ms`, and `OVER the 100 ms budget` marks a slow one. Every AX call waits at
+    most 0.25 s for an app (`AXUIElementSetMessagingTimeout` on the system-wide element; macOS's default is 6 s); an
+    app that does not answer is logged and left out of that list. If his usual lists go over the budget:
+    `if !optionIsDown { keyTap.turnOff() }` before the build (typed keys then go to the old window), or a list kept
+    warm by FocusTracker's events.
+33. (S4, 2026-12-12) Discovery as built. Core `WindowRules` splits the brief's `shows(role:subrole:isRegularApp:)`:
+    `listsWindows(of:)` for the app (regular apps only; asked before any AX call, so menu-bar apps cost nothing) and
+    `shows(role:subrole:)` (`AXWindow` with a standard-window or dialog subrole). `merge` keeps AX's entry for every
+    window AX lists (no duplicates; a window AX hid never comes back from the server's list) and adds a window only the
+    server lists as "on another desktop" when it is layer 0, not on screen, visible, at least 50 pt a side, and on some
+    desktop. That last check deviates from D5's private calls: `SLSMainConnectionID` + `SLSCopySpacesForWindows`
+    (SkyLight), because a window closed to the menu bar (Telegram's main window, ordered out) stays in the server's
+    list on no desktop and would show as a phantom; without the two symbols every such window counts as on a desktop,
+    as D5 had it. UNCONFIRMED: that a hidden app's window on another desktop is still on that desktop for SkyLight,
+    and that AX lists a hidden app's windows here (if not, they show as on another desktop; focusing still works).
+    The list comes in the server's front-to-back order (RecentOrder keeps it for windows never seen focused, D23).
+    Without Screen Recording a window on another desktop is titled with its app's name; the launch log line says so
+    once. `WindowEntry.bundleID` is removed (S2 review L2: no consumer; the icon comes from the pid). Apps without
+    windows stay S7's (its brief).
+    Amended 2026-12-12 (S4 review H1): an ordered-out window can keep its desktop (measured: Chrome's 1350 × 258
+    overlay on Desktop 2, a hidden Keychain panel), so it was listed as on another desktop, a ghost. A window only the
+    server lists now shows when (1) it could be on another desktop, (2) the window server shows it
+    (`SLSWindowIsOrderedIn`, a third private SkyLight call; missing → yes) or its app is hidden, since ⌘H orders an
+    app's windows out (UNCONFIRMED — nobody has read `SLSWindowIsOrderedIn` for a hidden app's windows yet), and (3) it
+    is on some desktop. Each private lookup is asked only when the checks before it passed (a test pins it for the
+    desktop lookup). Known limit (S4 re-check MEDIUM-1, coord 2026-12-12): for a HIDDEN app check (2) is skipped, so its
+    ordered-out overlays (Chrome's 1350 × 258) and inactive native tabs could come back as ghosts. The live gate's ⌘H
+    line settles it: if a hidden app's real windows read ordered-in = 1, drop the `app.isHidden ||` exception; if they
+    read 0, list for a hidden app only the windows an earlier list saw ordered in. Pin the chosen rule with a test.
+34. (S4, 2026-12-12) Focusing as built. Every window comes to the front through the SkyLight pair
+    (`_SLPSSetFrontProcessWithOptions` with the window id, then the make-key event record twice via
+    `SLPSPostEventRecordTo`), on this desktop too; then AX main + raise when AX knows the window (this desktop, or
+    minimized). A minimized window is unminimized through AX first; a hidden app is unhidden. This deviates from the
+    brief's "same desktop: AX raise + activate": since macOS 14 a background app's request to activate another app may
+    be refused (cooperative activation), and the quick ⌥Tab must not depend on it. Without the private calls:
+    `NSRunningApplication.activate()` + AX raise; a window on another desktop then gets only its app activated (macOS
+    moves to a desktop that holds the app's windows). Every call that is private or not callable from Swift is looked
+    up by name (dlsym) in `Sources/App/PrivateAPI.swift`, never linked: `_AXUIElementGetWindow`, `GetProcessForPID`
+    (public, but deprecated in 10.9 and so unavailable in Swift) and the four SkyLight ones. All six were found on
+    macOS 27.0.1 (looked up only, nothing called). A missing one is logged once and Roundel takes the public way.
+    Amended 2026-12-12 (S4 review L4): seven now, with `SLSWindowIsOrderedIn` (decision 33), found the same way. And
+    `_AXUIElementGetWindow` has no public way at all: without it AX's windows have no ids and are skipped, so the list
+    keeps only the windows on other desktops, and the recent order stays empty.
+35. (S4, 2026-12-12) Recent order as built (D6). FocusTracker watches every regular app with one AXObserver for its
+    focused window, and registers the destroyed notification on each window when it is first in use (only those are
+    in RecentOrder). A focus change counts only in the front app: a background app focusing a window it opened is not
+    in use. An app's activation reads its focused window, and re-tries watching an app that could not be watched yet
+    (just launched, or Accessibility granted later). Termination drops the app's observer and its windows. At start
+    the front app's focused window seeds the order (S2 review L1); the Switcher touches a focused window at once (D22).
+36. (S4, 2026-12-12 04:17) D30's "`codesign -s "Roundel Local Signing"` runs with no keychain prompt" did not hold once:
+    during the S4 gate codesign started SecurityAgent and waited 9 minutes on a dialog while Akara was away. The
+    session stopped its own codesign and test.sh processes (the dialog's clients), signed nothing more with the
+    identity, and ran the gate with `ROUNDEL_SIGNING_IDENTITY` naming no identity (build.sh's test hook: ad-hoc).
+    UNCONFIRMED why: the login keychain read as unlocked right after, and the same signing ran without a dialog at
+    03:50 and 04:04. His step: one `bash config/roundel/test.sh` at the Mac, and "Always Allow" if the dialog shows.
+
+37. (coord, 2026-12-12 04:3x) Away mode. At 04:17 `codesign --sign "Roundel Local Signing"` (S4's test run) raised a
+    keychain dialog while his screen was LOCKED (the keychain itself has no timeout; the key most likely needs a one-time
+    "Always Allow" for codesign — UNCONFIRMED; 03:50 and 04:04 signed without a dialog). Nobody can answer a dialog behind
+    the lock, so while he is away every builder and reviewer runs the gate as
+    `ROUNDEL_SIGNING_IDENTITY="No such identity" bash config/roundel/test.sh`: the two identity checks fail by
+    construction and are accepted ONLY in away mode; everything else must pass. Merges continue on that gate, since
+    build.sh's signing path is unchanged since S3 (where the full gate passed twice). At the Mac: answer "Always Allow"
+    once (or run `security set-key-partition-list -S apple-tool:,apple:,codesign: -s -l "Roundel Local Signing"` and
+    type the login password himself), then the full gate runs before the live checks.
+38. (S4 review, 2026-12-12) Smaller rules from the review round (H1 is in decision 33, L4 in 22 and 34):
+    - L1: the catalog reads the window server first, then AX. So a window only AX lists was opened in between, a real
+      window, kept at the end. (← AX was read first, so an AX-only window was one closed in between, a stale entry.)
+    - L2: when an app's AX request times out (`.cannotComplete`, for its window list or for one window's attributes),
+      that list logs it once and skips the rest of the app's windows, since each further request would hold the
+      keyboard another 0.25 s. A window's attributes are read before its id, so a hang shows on the first request.
+    - L3: tests pin the thin-window rule (800 × 1 and 1 × 600 are left out) and that the desktop lookup is asked only
+      for windows that passed every check before it.
+    - L5: the focus step logs its own time, `focus: done in X ms`: it runs with the key tap on, so a quick ⌥Tab holds
+      the keyboard for the `list:` time plus this one, and a commit for this one.
 
 ## Slices (one PR each, in order; briefs in `.claude/plans/roundel/`)
 - S1 core-wheel: slice geometry + paging + the test harness — gate `bash config/roundel/test.sh`
@@ -154,6 +236,37 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
   - Behaviour with secure keyboard entry on (a password field) is written down.
   - The times on every `hotkey: dropped` line settle decision 28's table.
 - S4 switch: window list (both desktops), focus tracking, real switching, no wheel yet — gate + live switch check
+  (2026-12-12: built, live gate open; the live-check commit ticks this line. On `feat/roundel-s4-switch`, first the S3
+  re-check fixes F1–F3, then the slice. Gate, run twice: 125 tests in 20 suites pass; 9 of the 11 bundle checks pass,
+  and the two that need the signing identity were not run for real (decision 36: a keychain dialog; ad-hoc instead,
+  exit 1 from exactly those two). They passed on this branch at 03:50 and 04:04, and build.sh and test.sh are
+  unchanged here. ⏳ His step: one `bash config/roundel/test.sh` at the Mac. Roundel.app was built ad-hoc and never
+  started. Decisions 32–36. Review round, the same day: H1 (ghost windows), M1 (the gate lines below), L1–L5;
+  decisions 22, 33 and 34 amended, 38 new; the away-mode gate (decision 37), twice: 129 tests in 21 suites and 9 of
+  the 11 bundle checks pass, only the two identity checks fail.) The live gate, each line with its log lines:
+  - With Chrome windows on both desktops, `list:` holds exactly as many Google Chrome ids as Chrome's Window menu
+    lists (no ghost: decision 33).
+  - Two quick ⌥Tabs between Chrome's second window and another app alternate exactly those two ids (`focus` lines).
+  - A window on Desktop 2 gets the focus and macOS moves to Desktop 2 (its entry says `on another desktop`).
+  - On Desktop 2, after ⌥Tab to A (behind B), A is in front, not only key.
+  - A minimized window comes back (its entry says `minimized`; no `focus: AX unminimize failed` line), and so does
+    one minimized on Desktop 2 when it is picked from Desktop 1.
+  - ⌘H Chrome with a window on each desktop: `list:` holds exactly as many Chrome ids as Chrome's Window menu, each
+    marked `app hidden`, and no ghost (no 1350 × 258 overlay); log `SLSWindowIsOrderedIn` for one hidden window (it
+    decides D33's known limit).
+  - A Ghostty or Finder window with 3 tabs is one entry.
+  - A full-screen window is listed and switchable.
+  - Telegram closed to the menu bar is not in `list:` (if it is: apply the ordered-in check also to AX windows that
+    are neither minimized nor of a hidden app).
+  - A floating window (Stickies, Float on Top) does not show (if it does: take AX's entry only when the server's
+    layer for that id is 0).
+  - The `list:` time with his usual apps open: never `OVER the 100 ms budget`, or decision 32's fallback.
+  - From closed, hold ⌥ and press Tab twice as fast as possible: the wheel opens and steps once more, no
+    `hotkey: dropped` (now with the real list).
+  - A quick ⌥Tab, then typing at once: the letters land in the window switched to (decision 32).
+  - `ps -o %cpu=` shows 0.0 after 60 s idle.
+  - The focus calls work: no `private call … not found` and no `the private SkyLight calls did not work` line; if one
+    shows, the fallback is in use, and it is written here (decision 34).
 - S5 wheel: the A2 ring, mouse, click, 1–9, pages — gate + live look check against the prototype
 - S6 preview: the centre's window picture — gate + live check with and without Screen Recording
 - S7 actions: W M Q H F + apps without windows — gate + live check on throwaway windows
