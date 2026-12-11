@@ -105,7 +105,8 @@ bundle_check "it is an agent app: no Dock icon, no menu bar (LSUIElement)" [ "$(
 bundle_check "the program is in the bundle" [ -x "$APP/Contents/MacOS/Roundel" ]
 bundle_check "the signature is valid (codesign --verify)" codesign --verify --strict "$APP"
 bundle_check "the signature carries the bundle id" signature_says "Identifier=com.mac-dotfiles.roundel"
-if security find-identity -p codesigning | grep -qF "\"$SIGNING_IDENTITY\""; then
+IDENTITIES="$(security find-identity -p codesigning)" # read whole, as codesign's answer above (S3 review L1)
+if grep -qF "\"$SIGNING_IDENTITY\"" <<< "$IDENTITIES"; then
     bundle_check "signed by \"$SIGNING_IDENTITY\"" signature_says "Authority=$SIGNING_IDENTITY"
     bundle_check "the designated requirement names the certificate (permissions survive a rebuild)" \
         requirement_names_the_certificate

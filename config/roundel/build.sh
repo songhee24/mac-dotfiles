@@ -16,7 +16,10 @@ CLT=/Library/Developer/CommandLineTools
 SIGNING_IDENTITY="${ROUNDEL_SIGNING_IDENTITY:-Roundel Local Signing}"
 APP="${1:?usage: bash build.sh <out.app>}"
 
-if security find-identity -p codesigning | grep -qF "\"$SIGNING_IDENTITY\""; then
+# Read whole before grep looks at it: `security … | grep -q` fails under pipefail whenever grep stops reading early
+# and security dies of SIGPIPE (2026-12-12, S3 review L1).
+IDENTITIES="$(security find-identity -p codesigning)"
+if grep -qF "\"$SIGNING_IDENTITY\"" <<< "$IDENTITIES"; then
     SIGNER="$SIGNING_IDENTITY"
 else
     SIGNER="-" # codesign's name for ad-hoc

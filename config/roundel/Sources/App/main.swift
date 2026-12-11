@@ -25,11 +25,14 @@ let placeholderWindows = (1...5).map { number in
     )
 }
 
-// ⌥Tab opens the wheel; while it is open the key tap hears its keys; the switcher turns the tap on and off.
+// ⌥Tab reaches the switcher; while the wheel is open the key tap hears its keys; the switcher turns the tap on
+// and off. The tap is made now, so the first ⌥Tab is quick; without Accessibility the first ⌥Tab after it is
+// granted makes it.
 let keyTap = KeyTap()
-let hotkey = HotkeyTrigger(keyTap: keyTap)
+keyTap.makeIfAllowed()
+let hotkey = HotkeyTrigger()
 let switcher = Switcher(keyTap: keyTap, windowsInRecentOrder: { placeholderWindows })
-hotkey.onHotkey = { optionIsDown in switcher.hotkeyPressed(optionIsDown: optionIsDown) }
+hotkey.onPress = { pressedAt in switcher.hotkeyPressed(at: pressedAt) }
 keyTap.onWheelKey = { event in switcher.send(event) }
 hotkey.start()
 

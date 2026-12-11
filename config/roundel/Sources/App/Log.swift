@@ -8,8 +8,12 @@ import Foundation
 // own keys, and only while the wheel is open. So the switcher's values are written by the `logText`s below,
 // never by Swift's default description, which would print every field of a WindowEntry, the title too.
 
+/// 2026-12-12 (S3 review M1): with milliseconds, so the live check can see how fast keys came in a row
+/// (← `Date.now.formatted(.iso8601)`, whole seconds).
+private let lineTime = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+
 func log(_ message: String) {
-    let line = "\(Date.now.formatted(.iso8601)) \(message)\n"
+    let line = "\(Date.now.formatted(lineTime)) \(message)\n"
     FileHandle.standardError.write(Data(line.utf8))
 }
 

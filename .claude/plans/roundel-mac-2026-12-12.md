@@ -94,23 +94,40 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     Carbon already has a type `KeyMap` (the bit array `GetKeys` fills), and the App imports Carbon. Held keys: only
     Tab, ⇧Tab, ← and → repeat; a held W M Q H F, digit, Esc or Space acts once (a held W must not close one window
     after another). ⇧ changes only Tab.
-28. (S3, 2026-12-12) The trigger is three small types: `HotkeyTrigger` (the Carbon ⌥Tab), `KeyTap` (the tap of the
-    open wheel; split out when one type passed ~150 lines) and `Switcher` (holds the state, runs `reduce`, turns the
-    tap on and off with the wheel). One Tab source = the brief's option (a): while the wheel is open the tap reports
-    every key and a hotkey is dropped before any window list is made. While open, the tap swallows every key press
-    (unused ones too), lets modifier changes pass, and takes ⌥ up in any key event as the release. UNCONFIRMED until
-    the live check: that the session tap sees ⌥Tab before Carbon's hotkey matching. If the log shows
-    `hotkey: dropped` with no `tab` line after it, switch to option (b).
-29. (S3, 2026-12-12) Permissions: a missing Accessibility gets macOS's own dialog once per launch
-    (`AXIsProcessTrustedWithOptions`); Screen Recording is asked for only from a click on the status item
-    (`CGRequestScreenCaptureAccess`) until S6. Checks run at launch, on `com.apple.accessibility.api` (1 s later,
-    coalesced) and on a click; the hotkey checks Accessibility at every press. No polling. UNCONFIRMED on macOS 27: that
-    notification and the two Settings pane URLs.
+28. (S3, 2026-12-12; changed the same day by S3 review M1) The trigger is three small types: `HotkeyTrigger` (the
+    Carbon ⌥Tab; it only reports each press with its event time), `KeyTap` (the tap of the open wheel; split out when
+    one type passed ~150 lines) and `Switcher` (holds the state, decides what ⌥Tab does, runs `reduce`, turns the tap
+    on and off). On ⌥Tab to a closed wheel the tap goes on FIRST, then ⌥ is read, then the window list is made and
+    `reduce` runs, so keys pressed meanwhile (a fast second Tab) wait in the tap and arrive in order. While open, the
+    tap swallows every key press (unused ones too), lets modifier changes pass, and takes ⌥ up in any key event as the
+    release. A hotkey on an open wheel is dropped for now, before any window list; every drop logs the hotkey's event
+    time and the tap-on time, on one clock (Carbon's). The live check settles the table: (i) the tap hears ⌥Tab and
+    Carbon does not fire while the tap is on → a hotkey on an open wheel is a Tab the tap missed: send `.tab` instead
+    of dropping (still no new list); (ii) both fire for one press → keep the drop. (← S3: the tap went on only after
+    the list was made and the wheel had opened, so a fast second Tab became a second hotkey and was dropped; the drop
+    and the Accessibility check sat in `HotkeyTrigger`.)
+29. (S3, 2026-12-12; changed the same day by S3 review L4 and L5) Permissions: a missing Accessibility gets macOS's
+    own dialog once per launch (`AXIsProcessTrustedWithOptions`). Until S6 the menu-bar item counts Accessibility
+    only (D12: no item for good; D10: the centre can show the icon instead of a picture). S6 decides what a declined
+    Screen Recording does; until then its state is only logged at launch. Checks run at launch, on
+    `com.apple.accessibility.api` (1 s later, coalesced) and on a click. Every ⌥Tab checks Accessibility first,
+    before the drop: when it is gone, an open wheel closes (Esc). No polling. UNCONFIRMED on macOS 27: that
+    notification and the Accessibility pane URL. (← S3: the item showed while either permission was missing, and its
+    click asked for Screen Recording with `CGRequestScreenCaptureAccess`.)
 30. (S3, 2026-12-12) Measured on macOS 27.0.1: `RegisterEventHotKey` for ⌥Tab returns noErr (macOS 15 refused
     ⌥-only hotkeys); `codesign -s "Roundel Local Signing"` runs with no keychain prompt; `codesign -dv` prints no
     `Authority=` line (`-dvv` does). build.sh puts the signer into the source hash and says "unchanged" only when the
     signature is valid too; `ROUNDEL_SIGNING_IDENTITY` exists only for test.sh's ad-hoc check. S8's "a second build
     says unchanged" check is already in test.sh, since S3 built that behaviour.
+31. (S3 review, 2026-12-12) Smaller rules:
+    - build.sh and test.sh read `security find-identity` whole before grep, because of the pipefail/SIGPIPE hazard
+      (L1).
+    - ⌥Tab is registered with `kEventHotKeyExclusive`; -9878 in the log means another app holds ⌥Tab (L3).
+    - `KeyTap` checks `tapIsEnabled` after turning on (off = the switch ends at once, like a quick ⌥Tab) and makes
+      the tap again when its port is invalid (L5).
+    - A tap that won't come back on after macOS turned it off closes the open wheel with Esc rather than a guessed
+      ⌥ release, so nothing gets switched to that wasn't picked.
+    - Log lines carry milliseconds (M1).
 
 ## Slices (one PR each, in order; briefs in `.claude/plans/roundel/`)
 - S1 core-wheel: slice geometry + paging + the test harness — gate `bash config/roundel/test.sh`
@@ -119,11 +136,20 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
   Review round: M1 the refresh follows the chosen window, M2 the mouse test sharpened; 90 tests; re-check round (Opus): the pick lands on the first window left after it, an app's first window
   keeps the pick, 5 more pinned tests; 96 tests. ⏳ his OK: split Tests/SwitcherStateTests.swift (477 lines, past ~400) into
   ListRefreshTests.swift as its own step)
-- [x] S3 trigger: Roundel.app skeleton, signing, permissions, hotkey + tap, log only — gate + build + live key check
-  (2026-12-12: built; live check waits for Akara's Accessibility click. On `feat/roundel-s3-trigger`, gate exit 0
-  twice: 106 tests in 16 suites + 11 bundle checks. Roundel.app was built but not started (starting it shows the
+- S3 trigger: Roundel.app skeleton, signing, permissions, hotkey + tap, log only — gate + build + live key check
+  (2026-12-12: built, live gate open; the live-check commit ticks this line. On `feat/roundel-s3-trigger`, gate exit
+  0 twice: 106 tests in 16 suites + 11 bundle checks. Roundel.app was built but never started (starting it shows the
   permission dialog); its designated requirement is `identifier "com.mac-dotfiles.roundel" and certificate leaf =
-  H"a9b0de50…"`, the D17 leaf. Decisions 27–30. ⏳ The live gate lines from the brief are still open.)
+  H"a9b0de50…"`, the D17 leaf. Decisions 27–31.) The live gate, each line with its log lines:
+  - ⌥Tab reaches Roundel: the log shows open / tab / digit / esc / commit for real presses.
+  - One physical Tab while open = one `tab` log line (⌥⇧Tab steps once, and so does ⌥Tab).
+  - From closed, hold ⌥ and press Tab twice as fast as possible: the wheel opens and steps once more, with no
+    `hotkey: dropped`.
+  - ⌘Tab still opens AltTab.
+  - ⌥1…9 while open do not leak to the front app.
+  - `ps -o %cpu=` shows 0.0 after 60 s idle.
+  - Behaviour with secure keyboard entry on (a password field) is written down.
+  - The times on every `hotkey: dropped` line settle decision 28's table.
 - S4 switch: window list (both desktops), focus tracking, real switching, no wheel yet — gate + live switch check
 - S5 wheel: the A2 ring, mouse, click, 1–9, pages — gate + live look check against the prototype
 - S6 preview: the centre's window picture — gate + live check with and without Screen Recording
