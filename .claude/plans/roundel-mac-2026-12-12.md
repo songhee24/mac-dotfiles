@@ -103,7 +103,10 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     release. A hotkey on an open wheel is dropped for now, before any window list; every drop logs the hotkey's event
     time and the tap-on time, on one clock (Carbon's). The live check settles the table: (i) the tap hears ⌥Tab and
     Carbon does not fire while the tap is on → a hotkey on an open wheel is a Tab the tap missed: send `.tab` instead
-    of dropping (still no new list); (ii) both fire for one press → keep the drop. (← S3: the tap went on only after
+    of dropping (still no new list); (ii) both fire for one press (a `tab` line NEXT TO the drop) → keep the drop;
+    (iii) (S3 re-check F1, 2026-12-12) a drop with NO `tab` line next to it → Carbon took the key before the tap: send
+    `.tab` as in (i). The drop's time gap alone cannot tell (ii) from (iii) — Carbon may stamp a queued press on arrival
+    — so the drop line also logs the handled-at time (`GetCurrentEventTime()`, added in S4). (← S3: the tap went on only after
     the list was made and the wheel had opened, so a fast second Tab became a second hotkey and was dropped; the drop
     and the Accessibility check sat in `HotkeyTrigger`.)
 29. (S3, 2026-12-12; changed the same day by S3 review L4 and L5) Permissions: a missing Accessibility gets macOS's
