@@ -200,7 +200,7 @@ private func reduceMouse(_ wheel: OpenWheel, at point: CGPoint, wheelCentre: CGP
 
 /// The list changed under the open wheel.
 ///
-/// 2026-12-12 (review M1) <- the pick kept its index, clamped to the last window. That chose a wrong
+/// 2026-12-12 (review M1) ← the pick kept its index, clamped to the last window. That chose a wrong
 /// window whenever the list changed in front of the pick: a new window there, or Q taking an earlier
 /// window of the same app along. Now the pick follows its window.
 private func refresh(_ wheel: OpenWheel, with windows: [WindowEntry]) -> SwitcherStep {
@@ -214,6 +214,7 @@ private func refresh(_ wheel: OpenWheel, with windows: [WindowEntry]) -> Switche
     return (.open(refreshed), [.redraw])
 }
 
+/// Where the pick lands in the refreshed list (decision 25).
 private func indexChosenAfterRefresh(_ wheel: OpenWheel, windows: [WindowEntry]) -> Int? {
     // The wheel was empty, or is empty now: choose as on opening.
     guard let oldIndex = wheel.chosenIndex, !windows.isEmpty else {
@@ -226,13 +227,25 @@ private func indexChosenAfterRefresh(_ wheel: OpenWheel, windows: [WindowEntry])
         return newIndex
     }
 
-    // The chosen window is gone (W closed it, Q quit its app): the window that followed it slides under
-    // the pick. That window sits right after the earlier windows that are still there, so their count is
-    // its index. When nothing followed, the pick is clamped to the last window.
-    let earlierWindowsStillThere = wheel.windows[..<oldIndex].filter { earlier in
-        windows.contains { $0.isSameSlice(as: earlier) }
+    // The chosen app had no windows and now has one: its window takes the pick. One way only: a chosen window
+    // whose app is now listed without windows (W on the app's last window) is gone, as below.
+    if oldChosen.isAppWithoutWindows, let appWindow = windows.firstIndex(where: { $0.pid == oldChosen.pid }) {
+        return appWindow
     }
-    return min(earlierWindowsStillThere.count, windows.count - 1)
+
+    // The chosen window is gone (W closed it, Q quit its app): the first window after it in the old list
+    // that is still there takes the pick, wherever it sits now. Nothing after it is left: the last window.
+    //
+    // 2026-12-12 (S2 re-check) ← that window's index was the count of the earlier windows still there,
+    // clamped to the last window. The count is wrong when a new window comes in front in the same refresh
+    // (F, A, B, C with B chosen → N, F, A, C chose A, not C). The old code:
+    // `git show 76a6214:config/roundel/Sources/Core/SwitcherState.swift`.
+    for follower in wheel.windows[(oldIndex + 1)...] {
+        if let newIndex = windows.firstIndex(where: { $0.isSameSlice(as: follower) }) {
+            return newIndex
+        }
+    }
+    return windows.count - 1
 }
 
 /// The switch itself: focus the chosen window, then take the wheel away. An empty wheel only hides.

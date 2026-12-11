@@ -77,14 +77,19 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     and the wheel's centre in AppKit's coordinates.
 24. (S2, 2026-12-12) All five action keys keep the wheel open, F included (decision 7 names only W/M/Q/H). UNCONFIRMED
     for F until S7's live check: a full-screen change moves the window to its own desktop under the open wheel.
-25. (S2, 2026-12-12; changed the same day by review M1) A refreshed list FOLLOWS the chosen window: when it is still
-    listed (the same window id; for an app without windows the same pid) it stays chosen at its new index. When it is
-    gone, the pick lands on the window that followed it: its index = the number of earlier windows still listed,
-    clamped to the last window. So after W the next window still slides under the pick, and an equal list still draws
-    nothing. Why: by index alone, a new window in front of the pick, or Q taking an earlier window of the same app
-    along (A, C1, B, C2, D, E with C2 chosen → A, B, D, E), left a window chosen that he had not picked; ⌥ release
-    would have switched to it. (← before M1: "keeps the pick's index, clamped to the last window; it does not follow
-    the window that was chosen".)
+25. (S2, 2026-12-12; changed the same day by review M1 and by the S2 re-check) A refreshed list FOLLOWS the chosen
+    window: when it is still listed (the same window id; for an app without windows the same pid) it stays chosen at
+    its new index. A chosen app without windows that now has a window: that window takes the pick (one way only: a
+    chosen window whose app is now listed without windows counts as gone). When it is gone, the pick lands on the
+    first window after it in the old list that is still listed; when nothing from the pick onward is left, on the
+    last window. So after W the next window still slides under the pick, and an equal list still draws nothing.
+    Why: by index alone, a new window in front of the pick, or Q taking an earlier window of the same app along
+    (A, C1, B, C2, D, E with C2 chosen → A, B, D, E), left a window chosen that he had not picked; ⌥ release would
+    have switched to it. (← S2 re-check, 2026-12-12: "When it is gone, the pick lands on the window that followed it:
+    its index = the number of earlier windows still listed, clamped to the last window." That count was wrong when a
+    new window came in front in the same refresh: F, A, B, C with B chosen → N, F, A, C chose A, not C. And a chosen
+    app without windows that got its first window lost the pick to another entry.) (← before M1: "keeps the pick's
+    index, clamped to the last window; it does not follow the window that was chosen".)
 
 ## Slices (one PR each, in order; briefs in `.claude/plans/roundel/`)
 - S1 core-wheel: slice geometry + paging + the test harness — gate `bash config/roundel/test.sh`

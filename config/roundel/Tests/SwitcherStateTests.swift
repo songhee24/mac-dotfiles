@@ -323,6 +323,63 @@ private func chosenIndex(_ state: SwitcherState) -> Int? {
         #expect(wheel.chosen == d)
     }
 
+    @Test func theWindowAfterAClosedPickTakesThePickEvenWhenANewWindowComesFirst() {
+        // 2026-12-12 (S2 re-check): W closes B, and in the same refresh a new window N comes first. C followed B,
+        // so C is chosen. Counting the earlier windows still there (F, A) chose index 2, which now holds A.
+        let f = window(1, pid: 1), a = window(2, pid: 2), b = window(3, pid: 3), c = window(4, pid: 4)
+        let onB = after([.tab], from: opened([f, a, b, c]))
+        #expect(chosenIndex(onB) == 2)
+
+        let state = after([.actionKey(.close), .listRefreshed([window(5, pid: 5), f, a, c])], from: onB)
+
+        guard case .open(let wheel) = state else { Issue.record("the wheel closed"); return }
+        #expect(wheel.chosen == c)
+    }
+
+    @Test func theWindowAfterAClosedPickIsFoundEvenWhenItsTitleChanged() {
+        // 2026-12-12 (S2 re-check): W closes C, and in the same refresh Telegram's title changes. Telegram followed
+        // C, so it takes the pick. If a new title made it another window, the pick would skip it and land on E.
+        let a = window(1, pid: 1), b = window(2, pid: 2), c = window(3, pid: 3), e = window(5, pid: 5)
+        let telegram = window(4, app: "Telegram", pid: 4, title: "(1) Telegram")
+        let onC = after([.tab], from: opened([a, b, c, telegram, e]))
+        #expect(chosenIndex(onC) == 2)
+
+        let retitled = window(4, app: "Telegram", pid: 4, title: "(2) Telegram")
+        let state = after([.actionKey(.close), .listRefreshed([a, b, retitled, e])], from: onC)
+
+        guard case .open(let wheel) = state else { Issue.record("the wheel closed"); return }
+        #expect(wheel.chosen == retitled)
+    }
+
+    @Test func theAppWithoutWindowsAfterAClosedPickTakesThePick() {
+        // 2026-12-12 (S2 re-check): W closes window 2, the last window before the apps without windows. Mail
+        // followed it and is found by its pid; without that match the pick would fall to the last entry, Music.
+        let mail = appWithoutWindows("Mail", pid: 8), music = appWithoutWindows("Music", pid: 7)
+        let list = [window(1, pid: 1), window(2, pid: 2), mail, music]
+        let onWindowTwo = opened(list)
+        #expect(chosenIndex(onWindowTwo) == 1)
+
+        let state = after([.actionKey(.close), .listRefreshed([list[0], mail, music])], from: onWindowTwo)
+
+        guard case .open(let wheel) = state else { Issue.record("the wheel closed"); return }
+        #expect(wheel.chosen == mail)
+    }
+
+    @Test func wOnAnAppsLastWindowStillSlidesTheNextWindowUnderThePick() {
+        // 2026-12-12 (S2 re-check): W closes Safari's last window; Safari keeps running, so it comes back at the
+        // end as an app without windows. The window that followed, b, takes the pick, not Safari: the pid rule
+        // works one way only, from an app without windows to its new window, never from a window back to its app.
+        let s = window(10, app: "Safari", pid: 5), b = window(2, pid: 2)
+        let onSafari = opened([window(1, pid: 1), s, b])
+        #expect(chosenIndex(onSafari) == 1)
+
+        let refreshed = [window(1, pid: 1), b, appWithoutWindows("Safari", pid: 5)]
+        let state = after([.actionKey(.close), .listRefreshed(refreshed)], from: onSafari)
+
+        guard case .open(let wheel) = state else { Issue.record("the wheel closed"); return }
+        #expect(wheel.chosen == b)
+    }
+
     @Test func aWindowAppearingBeforeThePickLeavesTheSameWindowChosen() {
         // 2026-12-12 (review M1): window 3 is chosen at index 2; a new window lands in front of it.
         let list = windows(4)
@@ -333,6 +390,19 @@ private func chosenIndex(_ state: SwitcherState) -> Int? {
 
         #expect(chosenIndex(refreshed) == 3)
         #expect(reduce(refreshed, .optionReleased).effects == [.focus(list[2]), .hide])
+    }
+
+    @Test func aChosenWindowIsNotTakenForAnotherWindowOfItsApp() {
+        // 2026-12-12 (S2 re-check): two Chrome windows share one pid; only the window id tells C2 from C1.
+        let c1 = window(1, app: "Google Chrome", pid: 9), a = window(2, pid: 2)
+        let c2 = window(3, app: "Google Chrome", pid: 9)
+        let onC2 = after([.tab], from: opened([c1, a, c2]))
+        #expect(chosenIndex(onC2) == 2)
+
+        let state = after([.listRefreshed([c1, a, c2, window(4, pid: 4)])], from: onC2)
+
+        guard case .open(let wheel) = state else { Issue.record("the wheel closed"); return }
+        #expect(wheel.chosen == c2)
     }
 
     @Test func aChosenWindowWhoseTitleChangedIsStillTheSameWindow() {
@@ -346,15 +416,32 @@ private func chosenIndex(_ state: SwitcherState) -> Int? {
     }
 
     @Test func aChosenAppWithoutWindowsIsFollowedByItsPid() {
-        let music = appWithoutWindows("Music", pid: 7), mail = appWithoutWindows("Mail", pid: 8)
-        let onMusic = after([.tab], from: opened([window(1), window(2), music, mail]))
+        // 2026-12-12 (S2 re-check) ← the refresh was 1, 2, Music, Mail → 1, Music, Mail. There the other rules
+        // (counting the windows before the pick, taking the first app without windows) also landed on Music, so
+        // the test could not fail on the pid rule.
+        let mail = appWithoutWindows("Mail", pid: 8), music = appWithoutWindows("Music", pid: 7)
+        let onMusic = after([.tab], from: opened([window(1), mail, music]))
         #expect(chosenIndex(onMusic) == 2)
 
-        // Window 2 closed elsewhere: Music moves up to index 1, and index 2 now holds Mail.
-        let state = after([.listRefreshed([window(1), music, mail])], from: onMusic)
+        // A new window lands in front of the apps without windows: Music moves to index 3, index 2 now holds Mail.
+        let state = after([.listRefreshed([window(1), window(2), mail, music])], from: onMusic)
 
         guard case .open(let wheel) = state else { Issue.record("the wheel closed"); return }
         #expect(wheel.chosen == music)
+    }
+
+    @Test func aChosenAppThatGetsItsFirstWindowKeepsThePickOnThatWindow() {
+        // 2026-12-12 (S2 re-check): Music, an app without windows, is chosen and opens its first window, which
+        // lands second in the list. The pick moves to that window: it is the app he chose.
+        let notes = appWithoutWindows("Notes", pid: 6), music = appWithoutWindows("Music", pid: 7)
+        let mail = appWithoutWindows("Mail", pid: 8), musicWindow = window(50, app: "Music", pid: 7)
+        let onMusic = after([.tab], from: opened([window(1, pid: 1), notes, music, mail]))
+        #expect(chosenIndex(onMusic) == 2)
+
+        let state = after([.listRefreshed([window(1, pid: 1), musicWindow, notes, mail])], from: onMusic)
+
+        guard case .open(let wheel) = state else { Issue.record("the wheel closed"); return }
+        #expect(wheel.chosen == musicWindow)
     }
 
     @Test func aListRefreshedToNothingLeavesAnEmptyWheelOpen() {
