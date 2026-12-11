@@ -5,13 +5,16 @@ import Foundation
 /// Every macOS call Roundel cannot make the public way, in one place (decision 5; S4, 2026-12-12).
 ///
 /// PRIVATE: Apple does not document these, and any macOS update may change or remove them. None is linked: each is
-/// looked up by name (dlsym) when first needed. A missing one is logged once and its caller takes a public way instead
-/// (WindowFocus activates the app; the merge counts every window-server window as on a desktop), so Roundel still
-/// starts and switches, only less well.
+/// looked up by name (dlsym) when first needed, so Roundel still starts when one is gone. A missing one is logged once
+/// and Roundel goes on with less:
+///   - the SkyLight front calls: WindowFocus activates the app the public way;
+///   - the two desktop lookups: the merge counts every window-server window as ordered in and on a desktop;
+///   - `_AXUIElementGetWindow` has no public way at all: AX's windows have no ids and are skipped, so the list keeps
+///     only the windows on other desktops, and the recent order stays empty (S4 review L4, 2026-12-12).
 ///
-/// All six were found by name on macOS 27.0.1 (2026-12-12; looked up only, nothing called). Their arguments are the
-/// ones open-source window managers rely on (yabai, MIT); the code here is written fresh (AltTab, which makes the
-/// same calls, is GPL-3).
+/// All seven were found by name on macOS 27.0.1 (2026-12-12; looked up only). Their arguments are the ones open-source
+/// window managers rely on (yabai, MIT); the code here is written fresh (AltTab, which makes the same calls, is GPL-3).
+/// `SLSWindowIsOrderedIn`'s were read by the S4 review's probe: 1 for every real window, 0 for the hidden overlays.
 @MainActor
 enum PrivateAPI {
     // MARK: - A window's id from its AX element
@@ -24,7 +27,17 @@ enum PrivateAPI {
         return windowID
     }
 
-    // MARK: - Whether a window is on a desktop
+    // MARK: - Whether the window server shows a window, and on which desktop
+
+    /// Whether the window server shows the window (it is ordered in), on whichever desktop. An app may keep a window
+    /// ordered out that still has a desktop (S4 review H1, measured: Chrome's 1350 × 258 overlay on Desktop 2), and ⌘H
+    /// orders all of an app's windows out. Unknown (the call is missing or fails) counts as yes, as below.
+    static func isOrderedIn(_ windowID: CGWindowID) -> Bool {
+        guard let mainConnectionID, let windowIsOrderedIn else { return true }
+        var orderedIn: UInt8 = 0
+        guard windowIsOrderedIn(mainConnectionID(), windowID, &orderedIn) == success else { return true }
+        return orderedIn != 0
+    }
 
     /// Whether the window is on some desktop (a Space). A window closed to the menu bar is ordered out: the window
     /// server still lists it, on no desktop. Unknown (the call is missing or fails) counts as yes, so a window on
@@ -73,6 +86,7 @@ enum PrivateAPI {
 
     private typealias GetWindow = @convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> AXError
     private typealias MainConnectionID = @convention(c) () -> Int32
+    private typealias WindowIsOrderedIn = @convention(c) (Int32, CGWindowID, UnsafeMutablePointer<UInt8>) -> Int32
     private typealias CopySpacesForWindows = @convention(c) (Int32, Int32, CFArray) -> Unmanaged<CFArray>?
     /// Public, but deprecated since macOS 10.9 and so not callable from Swift: looked up by name like the rest.
     private typealias GetProcessForPID = @convention(c) (pid_t, UnsafeMutablePointer<ProcessSerialNumber>) -> OSStatus
@@ -91,6 +105,9 @@ enum PrivateAPI {
     private static let getWindow = function("_AXUIElementGetWindow", in: hiServices, as: GetWindow.self)
     private static let getProcessForPID = function("GetProcessForPID", in: hiServices, as: GetProcessForPID.self)
     private static let mainConnectionID = function("SLSMainConnectionID", in: skyLight, as: MainConnectionID.self)
+    private static let windowIsOrderedIn = function(
+        "SLSWindowIsOrderedIn", in: skyLight, as: WindowIsOrderedIn.self
+    )
     private static let copySpacesForWindows = function(
         "SLSCopySpacesForWindows", in: skyLight, as: CopySpacesForWindows.self
     )

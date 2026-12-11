@@ -19,22 +19,30 @@ final class WindowCatalog {
 
     /// The wheel's windows in the window server's front-to-back order; RecentOrder puts them in recent order.
     func windows() -> [WindowEntry] {
-        // 1. The running apps. AX is asked only for those whose windows the wheel lists: the regular apps.
-        let apps = NSWorkspace.shared.runningApplications.map { RunningApp($0) }
-        // 2. Their windows from AX: the ones on the desktop on screen, and the minimized ones.
-        let axWindows = readAXWindows(of: apps.filter(WindowRules.listsWindows(of:)))
-        // 3. Every window the window server has, on every desktop.
+        // 1. Every window the window server has, on every desktop. Read first (S4 review L1, decision 38): a window
+        //    AX then lists that the server did not was opened in between, a real window, so the merge keeps it.
         let serverWindows = readServerWindows()
-        // 4. Merged by id. The private desktop lookup tells a window on another desktop from one closed to the
-        //    menu bar.
+        // 2. The running apps. AX is asked only for those whose windows the wheel lists: the regular apps.
+        let apps = NSWorkspace.shared.runningApplications.map { RunningApp($0) }
+        // 3. Their windows from AX: the ones on the desktop on screen, and the minimized ones.
+        let axWindows = readAXWindows(of: apps.filter(WindowRules.listsWindows(of:)))
+        // 4. Merged by id. The two private lookups tell a window on another desktop from one the window server does
+        //    not show (an app's overlay, a window closed to the menu bar).
         return WindowRules.merge(
             apps: apps, axWindows: axWindows, serverWindows: serverWindows,
-            isOnADesktop: { PrivateAPI.isOnADesktop($0) }
+            isOrderedIn: { PrivateAPI.isOrderedIn($0) }, isOnADesktop: { PrivateAPI.isOnADesktop($0) }
         )
     }
 
     func axElement(of windowID: CGWindowID) -> AXUIElement? {
         axElementsByWindowID[windowID]
+    }
+
+    // MARK: - The window server, every desktop at once
+
+    private func readServerWindows() -> [ServerWindowInfo] {
+        let descriptions = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID)
+        return (descriptions as? [[String: Any]] ?? []).compactMap { ServerWindowInfo(serverDescription: $0) }
     }
 
     // MARK: - AX, app by app
@@ -44,53 +52,57 @@ final class WindowCatalog {
         var elements: [CGWindowID: AXUIElement] = [:]
         for app in apps {
             for element in axWindowElements(of: app) {
+                // An app that stops answering costs `axAnswerTimeout` per request while the keyboard waits, so the rest
+                // of its windows are skipped (S4 review L2, decision 38).
+                guard let attributes = readAttributes(of: element) else {
+                    logNoAnswer(from: app)
+                    break
+                }
                 // A window without an id can be neither focused nor told apart from the server's copy of it.
                 guard let windowID = PrivateAPI.windowID(of: element) else { continue }
                 elements[windowID] = element
-                windows.append(describe(element, windowID: windowID, pid: app.pid))
+                windows.append(AXWindowInfo(
+                    windowID: windowID, pid: app.pid, role: attributes.role, subrole: attributes.subrole,
+                    title: attributes.title, isMinimized: attributes.isMinimized
+                ))
             }
         }
         axElementsByWindowID = elements
         return windows
     }
 
-    /// The app's windows; none when it has none or did not answer in time. A late answer is logged: it held the
-    /// keyboard for `axAnswerTimeout`.
+    /// The app's windows; none when it has none or did not answer in time.
     private func axWindowElements(of app: RunningApp) -> [AXUIElement] {
         var value: CFTypeRef?
         let status = AXUIElementCopyAttributeValue(
             AXUIElementCreateApplication(app.pid), kAXWindowsAttribute as CFString, &value
         )
-        if status == .cannotComplete {
-            log("list: \(app.name) did not answer AX within \(Self.axAnswerTimeout) s; its windows here are left out")
-        }
+        if status == .cannotComplete { logNoAnswer(from: app) }
         guard status == .success else { return [] }
         return value as? [AXUIElement] ?? []
     }
 
-    /// Role, subrole, title and minimized, in one AX request. An attribute the window lacks reads as nil (AX puts an
-    /// error value in its place).
-    private func describe(_ element: AXUIElement, windowID: CGWindowID, pid: pid_t) -> AXWindowInfo {
-        let attributes = [kAXRoleAttribute, kAXSubroleAttribute, kAXTitleAttribute, kAXMinimizedAttribute]
+    /// Role, subrole, title and minimized, in one AX request; nil when the app did not answer in time. An attribute
+    /// the window lacks reads as nil (AX puts an error value in its place).
+    private func readAttributes(
+        of window: AXUIElement
+    ) -> (role: String?, subrole: String?, title: String, isMinimized: Bool)? {
+        let names = [kAXRoleAttribute, kAXSubroleAttribute, kAXTitleAttribute, kAXMinimizedAttribute]
         var values: CFArray?
-        AXUIElementCopyMultipleAttributeValues(
-            element, attributes as CFArray, AXCopyMultipleAttributeOptions(rawValue: 0), &values
+        let status = AXUIElementCopyMultipleAttributeValues(
+            window, names as CFArray, AXCopyMultipleAttributeOptions(rawValue: 0), &values
         )
+        guard status != .cannotComplete else { return nil }
         let read = values as? [Any] ?? []
         func value<Value>(_ index: Int) -> Value? {
             read.indices.contains(index) ? read[index] as? Value : nil
         }
-        return AXWindowInfo(
-            windowID: windowID, pid: pid, role: value(0), subrole: value(1), title: value(2) ?? "",
-            isMinimized: value(3) ?? false
-        )
+        return (role: value(0), subrole: value(1), title: value(2) ?? "", isMinimized: value(3) ?? false)
     }
 
-    // MARK: - The window server, every desktop at once
-
-    private func readServerWindows() -> [ServerWindowInfo] {
-        let descriptions = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID)
-        return (descriptions as? [[String: Any]] ?? []).compactMap { ServerWindowInfo(serverDescription: $0) }
+    /// Said once per app and list: the late answer held the keyboard for `axAnswerTimeout`.
+    private func logNoAnswer(from app: RunningApp) {
+        log("list: \(app.name) did not answer AX within \(Self.axAnswerTimeout) s; its other windows here are left out")
     }
 }
 

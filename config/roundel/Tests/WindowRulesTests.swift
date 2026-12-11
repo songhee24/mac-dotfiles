@@ -57,11 +57,16 @@ private func serverWindow(
     )
 }
 
-/// The merge; `onADesktop` stands in for the private desktop lookup: the windows it names are on some desktop.
+/// The merge. Two sets stand in for the private lookups: `onADesktop` names the windows that are on some desktop,
+/// `orderedOut` the windows the window server does not show (every other window is ordered in, as real ones are).
 private func merged(
-    _ apps: [RunningApp], ax: [AXWindowInfo] = [], server: [ServerWindowInfo] = [], onADesktop: Set<CGWindowID> = []
+    _ apps: [RunningApp], ax: [AXWindowInfo] = [], server: [ServerWindowInfo] = [], onADesktop: Set<CGWindowID> = [],
+    orderedOut: Set<CGWindowID> = []
 ) -> [WindowEntry] {
-    WindowRules.merge(apps: apps, axWindows: ax, serverWindows: server, isOnADesktop: { onADesktop.contains($0) })
+    WindowRules.merge(
+        apps: apps, axWindows: ax, serverWindows: server,
+        isOrderedIn: { !orderedOut.contains($0) }, isOnADesktop: { onADesktop.contains($0) }
+    )
 }
 
 @Suite struct MergingAXWithTheWindowServer {
@@ -195,6 +200,77 @@ private func merged(
 
         #expect(list.isEmpty)
     }
+
+    @Test func aWindowThinInOneDirectionIsLeftOut() {
+        // A strip as wide as a window but 1 point high (or the other way round) is a helper, not a window.
+        let list = merged(
+            [chrome],
+            server: [
+                serverWindow(41, of: chrome, size: CGSize(width: 800, height: 1)),
+                serverWindow(42, of: chrome, size: CGSize(width: 1, height: 600)),
+            ],
+            onADesktop: [41, 42]
+        )
+
+        #expect(list.isEmpty)
+    }
+
+    @Test func anOrderedOutWindowThatKeepsADesktopIsLeftOut() {
+        // S4 review H1, measured: Chrome keeps a 1350 × 258 overlay on Desktop 2 that the window server does not show
+        // (ordered out). It would be a ghost slice in the wheel.
+        let list = merged(
+            [chrome],
+            server: [serverWindow(43, of: chrome, size: CGSize(width: 1350, height: 258))],
+            onADesktop: [43],
+            orderedOut: [43]
+        )
+
+        #expect(list.isEmpty)
+    }
+}
+
+@Suite struct HiddenAppsAndThePrivateLookups {
+    @Test func aHiddenAppsOrderedOutWindowOnAnotherDesktopIsListed() {
+        // Hiding an app (⌘H) orders its windows out; they keep their desktop and stay in the list (decision 5).
+        let hiddenTelegram = RunningApp(pid: 600, name: "Telegram", isRegular: true, isHidden: true)
+
+        let list = merged(
+            [hiddenTelegram],
+            server: [serverWindow(24, of: hiddenTelegram, name: "Work chat")],
+            onADesktop: [24],
+            orderedOut: [24]
+        )
+
+        #expect(list == [
+            window(24, app: "Telegram", pid: 600, title: "Work chat", appHidden: true, onAnotherDesktop: true),
+        ])
+    }
+
+    @Test func theDesktopLookupIsAskedOnlyForCandidates() {
+        // Each lookup is a call into the window server, so only a window that could be on another desktop is asked
+        // about: not one AX knows, one on screen, one above the window layer, a tiny one, or one ordered out.
+        var askedAbout: [CGWindowID] = []
+
+        _ = WindowRules.merge(
+            apps: [chrome],
+            axWindows: [axWindow(51, of: chrome)],
+            serverWindows: [
+                serverWindow(51, of: chrome),
+                serverWindow(52, of: chrome, onScreen: true),
+                serverWindow(53, of: chrome, layer: 3),
+                serverWindow(54, of: chrome, size: CGSize(width: 1, height: 1)),
+                serverWindow(55, of: chrome),
+                serverWindow(56, of: chrome),
+            ],
+            isOrderedIn: { $0 != 55 },
+            isOnADesktop: { windowID in
+                askedAbout.append(windowID)
+                return true
+            }
+        )
+
+        #expect(askedAbout == [56])
+    }
 }
 
 @Suite struct TheMergedListsOrder {
@@ -216,7 +292,8 @@ private func merged(
     }
 
     @Test func aWindowAXListsButTheServerDoesNotComesLast() {
-        // Opened between the two reads: AX has it, the server's list was made before it.
+        // The catalog reads the server first (S4 review L1), so a window opened between the two reads is in AX's list
+        // only: a real window, kept, after the server's.
         let list = merged(
             [chrome],
             ax: [axWindow(19, of: chrome), axWindow(11, of: chrome)],

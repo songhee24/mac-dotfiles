@@ -59,7 +59,8 @@ final class Switcher {
 
         // 3. A closed wheel opens: the tap goes on first, then ⌥ is read, then the list is made (S3 review M1).
         //    Keys pressed meanwhile, such as a fast second Tab, wait in the tap and arrive in order. On a quick ⌥Tab
-        //    too: keys typed during the build then reach the window switched to (decision 32).
+        //    too: keys typed during the build then reach the window switched to (decision 32). The keyboard waits
+        //    for the `list:` time, and on a quick ⌥Tab for the `focus:` time after it (decision 38).
         //    2026-12-12 ← the list was made and the reducer had opened the wheel before the tap went on, so a fast
         //    second Tab became a second hotkey and was dropped
         //    (`git show 6283eff:config/roundel/Sources/App/Switcher.swift`).
@@ -88,7 +89,7 @@ final class Switcher {
     private func windowsInRecentOrder() -> [WindowEntry] {
         let started = DispatchTime.now()
         let windows = focusTracker.order.ordered(catalog.windows())
-        let builtInMs = Double(DispatchTime.now().uptimeNanoseconds - started.uptimeNanoseconds) / 1_000_000
+        let builtInMs = Self.milliseconds(since: started)
 
         let overBudget = builtInMs > Self.listBuildBudgetMs ? ", OVER the \(Int(Self.listBuildBudgetMs)) ms budget" : ""
         let windowsText = windows.map(\.logText).joined(separator: ", ")
@@ -112,14 +113,22 @@ final class Switcher {
     private func run(_ effect: SwitcherEffect) {
         switch effect {
         case .focus(let entry):
+            let started = DispatchTime.now()
             windowFocus.focus(entry)
             // At once, not only when the system's focus event comes (D22, S2 review): a second quick ⌥Tab right after
             // this one must go back, not focus this window again.
             focusTracker.touched(entry)
+            // The key tap is still on, so this step holds the keyboard too (S4 review L5, decision 38).
+            log("focus: done in \(String(format: "%.1f", Self.milliseconds(since: started))) ms")
         case .show, .redraw, .hide, .run:
             // S5 draws the wheel, S7 runs the action keys; until then the log line is all they do.
             break
         }
+    }
+
+    /// Milliseconds since `start`, on the clock that never jumps.
+    private static func milliseconds(since start: DispatchTime) -> Double {
+        Double(DispatchTime.now().uptimeNanoseconds - start.uptimeNanoseconds) / 1_000_000
     }
 }
 

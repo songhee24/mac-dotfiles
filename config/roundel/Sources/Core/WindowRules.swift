@@ -69,8 +69,7 @@ enum WindowRules {
     }
 
     /// Whether a window only the window server lists can be one on another desktop: an ordinary window (layer 0),
-    /// not on screen, visible and not tiny. Whether it is on a desktop at all is asked last (`isOnADesktop`): a
-    /// window closed to the menu bar is still in the server's list, on no desktop.
+    /// not on screen, visible and not tiny. The two private lookups come after this, in `merge`.
     private static func couldBeOnAnotherDesktop(_ window: ServerWindowInfo) -> Bool {
         window.layer == ordinaryWindowLayer && !window.isOnScreen && window.alpha > 0
             && window.size.width >= smallestWindowSide && window.size.height >= smallestWindowSide
@@ -79,16 +78,21 @@ enum WindowRules {
     // MARK: - 3. The merge
 
     /// The wheel's windows, each once, in the window server's front-to-back order; windows AX lists that the server
-    /// does not (opened between the two reads) come last. RecentOrder keeps this order for windows never seen
-    /// focused, so right after launch the list is roughly recent first already.
+    /// does not come last. The catalog reads the server first, so those were opened after its list was made: real
+    /// windows (S4 review L1). RecentOrder keeps this order for windows never seen focused, so right after launch the
+    /// list is roughly recent first already.
     ///
     /// - A window AX lists takes AX's entry: its title, minimized or not, on this desktop.
-    /// - A window only the server lists is on another desktop when it could be one and `isOnADesktop` says so.
-    ///   Its title is its name, or its app's name without Screen Recording.
-    /// - `isOnADesktop` is asked only for those windows; the app passes the private desktop lookup.
+    /// - A window only the server lists is on another desktop when (1) it could be one, (2) the server shows it
+    ///   (`isOrderedIn`), or its app is hidden, since ⌘H orders an app's windows out, and (3) it is on some desktop
+    ///   (`isOnADesktop`). Its title is its name, or its app's name without Screen Recording.
+    /// - The app passes the two private lookups; each is asked only when the checks before it have passed.
+    ///
+    /// 2026-12-12 (S4 review H1) ← step (2) was not there: an ordered-out window that keeps its desktop (measured:
+    /// Chrome's 1350 × 258 overlay on Desktop 2, a hidden Keychain panel) was listed as on another desktop, a ghost.
     static func merge(
         apps: [RunningApp], axWindows: [AXWindowInfo], serverWindows: [ServerWindowInfo],
-        isOnADesktop: (CGWindowID) -> Bool
+        isOrderedIn: (CGWindowID) -> Bool, isOnADesktop: (CGWindowID) -> Bool
     ) -> [WindowEntry] {
         let listedApps = Dictionary(
             apps.filter(listsWindows(of:)).map { ($0.pid, $0) }, uniquingKeysWith: { first, _ in first }
@@ -110,7 +114,9 @@ enum WindowRules {
         let inServerOrder = serverWindows.compactMap { window -> WindowEntry? in
             if let axEntry = axEntryByID[window.windowID] { return axEntry }
             guard !windowIDsAXKnows.contains(window.windowID), let app = listedApps[window.pid],
-                  couldBeOnAnotherDesktop(window), isOnADesktop(window.windowID)
+                  couldBeOnAnotherDesktop(window),
+                  app.isHidden || isOrderedIn(window.windowID),
+                  isOnADesktop(window.windowID)
             else { return nil }
             return entry(window, onAnotherDesktopOf: app)
         }
