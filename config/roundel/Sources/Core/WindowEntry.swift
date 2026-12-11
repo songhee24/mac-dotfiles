@@ -22,4 +22,14 @@ struct WindowEntry: Equatable {
     let isOnAnotherDesktop: Bool
 
     var isAppWithoutWindows: Bool { windowID == nil }
+
+    /// Whether `other` is this same slice at another moment: the same window id, or for apps without
+    /// windows the same pid. The title and the flags may differ (2026-12-12, review M1: the open wheel
+    /// follows its chosen window through a refreshed list).
+    func isSameSlice(as other: WindowEntry) -> Bool {
+        if let windowID, let otherWindowID = other.windowID {
+            return windowID == otherWindowID
+        }
+        return isAppWithoutWindows && other.isAppWithoutWindows && pid == other.pid
+    }
 }

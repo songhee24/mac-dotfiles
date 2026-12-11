@@ -198,21 +198,41 @@ private func reduceMouse(_ wheel: OpenWheel, at point: CGPoint, wheelCentre: CGP
     return choose(slice.map { slicesOnPage.lowerBound + $0 }, in: wheel)
 }
 
-/// The list changed under the open wheel. The pick keeps its place: after W closed the chosen window, the
-/// next window slides under the pick. A shorter list clamps the pick to its last window.
+/// The list changed under the open wheel.
+///
+/// 2026-12-12 (review M1) <- the pick kept its index, clamped to the last window. That chose a wrong
+/// window whenever the list changed in front of the pick: a new window there, or Q taking an earlier
+/// window of the same app along. Now the pick follows its window.
 private func refresh(_ wheel: OpenWheel, with windows: [WindowEntry]) -> SwitcherStep {
     guard windows != wheel.windows else { return (.open(wheel), []) }
 
-    let chosenIndex: Int?
-    if let oldIndex = wheel.chosenIndex, !windows.isEmpty {
-        chosenIndex = min(oldIndex, windows.count - 1)
-    } else {
-        // The wheel was empty, or is empty now: choose as on opening.
-        chosenIndex = indexChosenOnOpen(windowCount: windows.count)
+    let refreshed = OpenWheel(
+        windows: windows,
+        chosenIndex: indexChosenAfterRefresh(wheel, windows: windows),
+        restingMouse: wheel.restingMouse
+    )
+    return (.open(refreshed), [.redraw])
+}
+
+private func indexChosenAfterRefresh(_ wheel: OpenWheel, windows: [WindowEntry]) -> Int? {
+    // The wheel was empty, or is empty now: choose as on opening.
+    guard let oldIndex = wheel.chosenIndex, !windows.isEmpty else {
+        return indexChosenOnOpen(windowCount: windows.count)
+    }
+    let oldChosen = wheel.windows[oldIndex]
+
+    // The chosen window is still there: it stays chosen, wherever it sits now.
+    if let newIndex = windows.firstIndex(where: { $0.isSameSlice(as: oldChosen) }) {
+        return newIndex
     }
 
-    let refreshed = OpenWheel(windows: windows, chosenIndex: chosenIndex, restingMouse: wheel.restingMouse)
-    return (.open(refreshed), [.redraw])
+    // The chosen window is gone (W closed it, Q quit its app): the window that followed it slides under
+    // the pick. That window sits right after the earlier windows that are still there, so their count is
+    // its index. When nothing followed, the pick is clamped to the last window.
+    let earlierWindowsStillThere = wheel.windows[..<oldIndex].filter { earlier in
+        windows.contains { $0.isSameSlice(as: earlier) }
+    }
+    return min(earlierWindowsStillThere.count, windows.count - 1)
 }
 
 /// The switch itself: focus the chosen window, then take the wheel away. An empty wheel only hides.

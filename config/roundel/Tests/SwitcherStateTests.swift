@@ -181,9 +181,12 @@ private func chosenIndex(_ state: SwitcherState) -> Int? {
     }
 
     @Test func onceMovedTheMouseChoosesEvenBackAtThePlaceWhereItRested() {
+        // 2026-12-12 (review M2): the first move points at slice 1, which is already chosen, so it changes
+        // no pick. It still counts as "moved": back at the resting place the mouse now picks slice 2.
         let start = reduce(.closed, .hotkey(windows: windows(4), optionIsDown: true, mouse: down)).state
+        #expect(chosenIndex(start) == 1)
 
-        let state = after([.mouseAt(right, wheelCentre: centre), .tab, .mouseAt(down, wheelCentre: centre)], from: start)
+        let state = after([.mouseAt(right, wheelCentre: centre), .mouseAt(down, wheelCentre: centre)], from: start)
 
         #expect(chosenIndex(state) == 2)
     }
@@ -304,6 +307,54 @@ private func chosenIndex(_ state: SwitcherState) -> Int? {
 
         guard case .open(let wheel) = state else { Issue.record("the wheel closed"); return }
         #expect(wheel.chosen == list[2])
+    }
+
+    @Test func whenTheChosenWindowAndAnEarlierOneGoThePickLandsOnTheNextWindowLeft() {
+        // 2026-12-12 (review M1). The list is A, C1, B, C2, D, E and C2 is chosen; Q quits Chrome, so C1 and
+        // C2 both go: A, B, D, E. The window that followed C2 was D, so D is chosen (not E, which holds C2's old index).
+        let a = window(1, pid: 1), c1 = window(2, app: "Google Chrome", pid: 9), b = window(3, pid: 3)
+        let c2 = window(4, app: "Google Chrome", pid: 9), d = window(5, pid: 5), e = window(6, pid: 6)
+        let onC2 = after([.tab, .tab], from: opened([a, c1, b, c2, d, e]))
+        #expect(chosenIndex(onC2) == 3)
+
+        let state = after([.actionKey(.quitApp), .listRefreshed([a, b, d, e])], from: onC2)
+
+        guard case .open(let wheel) = state else { Issue.record("the wheel closed"); return }
+        #expect(wheel.chosen == d)
+    }
+
+    @Test func aWindowAppearingBeforeThePickLeavesTheSameWindowChosen() {
+        // 2026-12-12 (review M1): window 3 is chosen at index 2; a new window lands in front of it.
+        let list = windows(4)
+        let onWindowThree = after([.tab], from: opened(list))
+        #expect(chosenIndex(onWindowThree) == 2)
+
+        let refreshed = after([.listRefreshed([window(99, pid: 999)] + list)], from: onWindowThree)
+
+        #expect(chosenIndex(refreshed) == 3)
+        #expect(reduce(refreshed, .optionReleased).effects == [.focus(list[2]), .hide])
+    }
+
+    @Test func aChosenWindowWhoseTitleChangedIsStillTheSameWindow() {
+        let list = [window(1, pid: 1), window(2, pid: 2, title: "Loadex"), window(3, pid: 3)]
+        let retitled = window(2, pid: 2, title: "DAT One")
+
+        let state = after([.listRefreshed([retitled, list[0], list[2]])], from: opened(list))
+
+        guard case .open(let wheel) = state else { Issue.record("the wheel closed"); return }
+        #expect(wheel.chosen == retitled)
+    }
+
+    @Test func aChosenAppWithoutWindowsIsFollowedByItsPid() {
+        let music = appWithoutWindows("Music", pid: 7), mail = appWithoutWindows("Mail", pid: 8)
+        let onMusic = after([.tab], from: opened([window(1), window(2), music, mail]))
+        #expect(chosenIndex(onMusic) == 2)
+
+        // Window 2 closed elsewhere: Music moves up to index 1, and index 2 now holds Mail.
+        let state = after([.listRefreshed([window(1), music, mail])], from: onMusic)
+
+        guard case .open(let wheel) = state else { Issue.record("the wheel closed"); return }
+        #expect(wheel.chosen == music)
     }
 
     @Test func aListRefreshedToNothingLeavesAnEmptyWheelOpen() {

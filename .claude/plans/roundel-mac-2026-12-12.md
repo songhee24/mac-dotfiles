@@ -77,13 +77,20 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     and the wheel's centre in AppKit's coordinates.
 24. (S2, 2026-12-12) All five action keys keep the wheel open, F included (decision 7 names only W/M/Q/H). UNCONFIRMED
     for F until S7's live check: a full-screen change moves the window to its own desktop under the open wheel.
-25. (S2, 2026-12-12) A refreshed list keeps the pick's index (after W the next window slides under the pick), clamped
-    to the last window; it does not follow the window that was chosen. An equal list draws nothing.
+25. (S2, 2026-12-12; changed the same day by review M1) A refreshed list FOLLOWS the chosen window: when it is still
+    listed (the same window id; for an app without windows the same pid) it stays chosen at its new index. When it is
+    gone, the pick lands on the window that followed it: its index = the number of earlier windows still listed,
+    clamped to the last window. So after W the next window still slides under the pick, and an equal list still draws
+    nothing. Why: by index alone, a new window in front of the pick, or Q taking an earlier window of the same app
+    along (A, C1, B, C2, D, E with C2 chosen → A, B, D, E), left a window chosen that he had not picked; ⌥ release
+    would have switched to it. (← before M1: "keeps the pick's index, clamped to the last window; it does not follow
+    the window that was chosen".)
 
 ## Slices (one PR each, in order; briefs in `.claude/plans/roundel/`)
 - S1 core-wheel: slice geometry + paging + the test harness — gate `bash config/roundel/test.sh`
 - [x] S2 core-switcher: the ⌥/Tab state machine + recent order + list rules — same gate
-  (2026-12-12: built on `feat/roundel-s2-core-switcher`; gate exit 0 twice, 86 tests in 14 suites; decisions 21–25)
+  (2026-12-12: built on `feat/roundel-s2-core-switcher`; gate exit 0 twice, 86 tests in 14 suites; decisions 21–25.
+  Review round: M1 the refresh follows the chosen window, M2 the mouse test sharpened; 90 tests)
 - S3 trigger: Roundel.app skeleton, signing, permissions, hotkey + tap, log only — gate + build + live key check
 - S4 switch: window list (both desktops), focus tracking, real switching, no wheel yet — gate + live switch check
 - S5 wheel: the A2 ring, mouse, click, 1–9, pages — gate + live look check against the prototype
@@ -108,6 +115,10 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
   works (exit 0); the designated requirement is `identifier … and certificate leaf = H"a9b0de50…"`, so it stays the same
   across rebuilds. UNCONFIRMED until S3: that TCC keeps the grants for a not-trusted leaf.
 - D18 Centre preview → a still picture per chosen window (his pick), as decision 10.
+
+- D26 Models (2026-12-12 ~02:3x, Akara: "in this app use fully opus" · "opus only for this session wheel app because its not too hard") → every builder AND reviewer of this app is an Opus
+  agent from S2's re-check on; the reviewer stays a separate agent from the builder (author ≠ reviewer). S1 and S2's first
+  rounds ran on Fable before this; S2's review fixes, already running on Fable, finish as they are.
 
 ## Open questions for Akara (answered above)
 1. Go, and marathon for this run (I merge each slice's PR after its tests + Fable review) or you merge each PR?
