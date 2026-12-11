@@ -10,6 +10,10 @@
 - **Tests first:** Core `WindowRules.swift` `shows(role:subrole:isRegularApp:)`: a standard window, a dialog, a tooltip or
   popover (hidden), an accessory app (hidden); the merge of AX + CGWindowList entries by id (no duplicates; other-desktop
   windows flagged).
+- **From the S2 review (2026-12-12, binding):** the code that runs a `.focus` effect calls `RecentOrder.touched(id)` at once
+  (D22 amendment), not only on the AX focus event — otherwise a second quick ⌥Tab can focus the same window again. Seed
+  `RecentOrder` with the focused window at start, so a quick ⌥Tab right after launch goes to the right window (L1).
+  `WindowEntry.bundleID`: use it (icons, rules) or remove it here — no field without a consumer (L2).
 - **Gate:** test.sh, then live: two Chrome windows = two entries; a quick ⌥Tab toggles the last two windows; a window on
   Desktop 2 gets focus and macOS moves to Desktop 2; a minimized window comes back; idle CPU 0.0.
 - **Done when:** the live facts are in the plan; if the private focus calls fail on macOS 27, the fallback is used and noted.
