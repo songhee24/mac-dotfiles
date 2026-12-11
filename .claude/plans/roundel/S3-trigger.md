@@ -13,6 +13,12 @@
 - **Gate:** test.sh, then live from the temp bundle, the log showing open / tab / digit / esc / commit for real presses:
   ⌥Tab reaches Roundel; ⌘Tab still opens AltTab; ⌥1…9 while open do not leak to the front app; `ps -o %cpu=` 0.0 after
   60 s idle; behaviour with secure keyboard entry on (a password field) written down.
+- **From the S2 review (2026-12-12, binding):**
+  - ONE source reports Tab while the wheel is open: measure whether the Carbon hotkey and the tap both fire on one ⌥Tab;
+    then either the hotkey callback returns early when the state is `.open`, or the tap passes Tab through. Live gate line:
+    "one physical Tab while open = one `tab` log line" (symptom to watch: ⌥⇧Tab steps once but ⌥Tab steps twice).
+  - Do not build the window list for a hotkey that arrives on an open wheel (the reducer drops that payload).
+  - Missed ⌥ release: right after enabling the tap, re-read the modifier flags and send `optionReleased` if ⌥ is up.
 - **Done when:** those live facts are in the plan with their log lines; failures go to **Blocked on me**.
 - **Note:** the Accessibility click is Akara's; until he clicks, the live check waits. Never trigger prompts in a loop.
 
