@@ -19,8 +19,10 @@ func log(_ message: String) {
 
 extension WindowEntry {
     /// The window's id, its app's name, and how it must be brought back (S4); never its title.
+    /// 2026-12-12 (S7 review LOW-5): an app without windows says `app hidden` too, so H on it shows in the log
+    /// (← `(no windows)` only).
     var logText: String {
-        guard let windowID else { return "\(appName) (no windows)" }
+        guard let windowID else { return "\(appName) (no windows\(isAppHidden ? ", app hidden" : ""))" }
         let flags = [
             isMinimized ? "minimized" : nil, isAppHidden ? "app hidden" : nil,
             isOnAnotherDesktop ? "on another desktop" : nil,

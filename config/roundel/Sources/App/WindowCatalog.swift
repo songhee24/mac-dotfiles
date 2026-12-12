@@ -24,10 +24,11 @@ final class WindowCatalog {
         // 1. Every window the window server has, on every desktop. Read first (S4 review L1, decision 38): a window
         //    AX then lists that the server did not was opened in between, a real window, so the merge keeps it.
         let serverWindows = readServerWindows()
-        // 2. The running apps. AX is asked only for those whose windows the wheel lists: the regular apps.
-        //    2026-12-12 (S7): an app that has just quit is left out. Q's list is read on its terminate notification,
-        //    when NSWorkspace may still hold it (UNCONFIRMED), and it must not come back as an app without windows.
-        let apps = NSWorkspace.shared.runningApplications.filter { !$0.isTerminated }.map { RunningApp($0) }
+        // 2. The running apps. AX is asked only for those whose windows the wheel lists: the regular apps that have
+        //    not quit (Core's `listsWindows(of:)`).
+        //    (← 2026-12-12, S7 review LOW-2: this line left out the apps that had quit itself, with
+        //    `.filter { !$0.isTerminated }`; Core decides that now.)
+        let apps = NSWorkspace.shared.runningApplications.map { RunningApp($0) }
         // 3. Their windows from AX: the ones on the desktop on screen, and the minimized ones.
         let axWindows = readAXWindows(of: apps.filter(WindowRules.listsWindows(of:)))
         // 4. Merged by id. The two private lookups tell a window on another desktop from one the window server does
@@ -119,7 +120,8 @@ extension RunningApp {
     init(_ app: NSRunningApplication) {
         self.init(
             pid: app.processIdentifier, name: app.localizedName ?? "pid \(app.processIdentifier)",
-            isRegular: app.activationPolicy == .regular, isHidden: app.isHidden
+            bundleID: app.bundleIdentifier, isRegular: app.activationPolicy == .regular, isHidden: app.isHidden,
+            isTerminated: app.isTerminated
         )
     }
 }

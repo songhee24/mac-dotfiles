@@ -58,17 +58,22 @@ final class WindowFocus {
 
     /// An app without windows, the way AltTab brings one (its source, 2026-12-12; decision 48): LaunchServices opens
     /// the running app at its bundle, as a click on its Dock icon does, so it is activated and gets the reopen event,
-    /// on which most apps show a window. Without a bundle, or when the open fails, it is only activated.
+    /// on which most apps show a window. Without an app bundle, or when the open fails, it is only activated.
     /// (← S4 and the S7 brief: `activate(app)` alone, which shows no window, and which macOS 14 and later may refuse
     /// a background app such as Roundel: decision 34.)
+    /// 2026-12-12 (S7 review LOW-1): a pick in the wheel is not an open he made, so it adds no Recent Items entry and
+    /// shows no LaunchServices dialog (Gatekeeper's still shows when needed). Only an `.app` bundle is opened this way
+    /// (← any bundle URL; decision 51).
     private func open(_ app: NSRunningApplication) {
-        guard let bundleURL = app.bundleURL else {
+        guard let bundleURL = app.bundleURL, bundleURL.pathExtension == "app" else {
             activate(app)
             return
         }
         let pid = app.processIdentifier
         let appName = app.localizedName ?? "pid \(pid)"
         let configuration = NSWorkspace.OpenConfiguration()
+        configuration.addsToRecentItems = false
+        configuration.promptsUserIfNeeded = false
         NSWorkspace.shared.openApplication(at: bundleURL, configuration: configuration) { [weak self] _, error in
             guard let error else { return }
             let reason = "\((error as NSError).domain) \((error as NSError).code)"

@@ -109,7 +109,7 @@ final class Switcher {
         return windows
     }
 
-    /// macOS has answered an action key (WindowActions, S7): an open wheel reads its list again (decision 47).
+    /// Any app quit, hid or came back, or a window W or M acted on changed: an open wheel reads its list again (D47).
     func listChanged() {
         guard state.isOpen else { return }
         let windows = windowsInRecentOrder()

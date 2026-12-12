@@ -15,11 +15,12 @@ import ApplicationServices
 ///     the animation out of full screen (AltTab's comment).
 ///   - Q asks the app to quit, the normal way: it may ask to save, or say no. Finder only when it shows a Quit item.
 ///   - H hides the app, or shows a hidden one, by its state now. Showing it does not activate it.
-/// Two differences from AltTab, both on purpose (decision 46):
+/// Three differences from AltTab, all on purpose (decision 46; ← "Two", S7 review LOW-S1, 2026-12-12):
 ///   - a second Q never force-quits (AltTab's does; the S7 brief: never force, his apps hold unsaved work);
 ///   - W, M and F need the window's AX element, which a window on another desktop lacks (AX lists a window only on its
-///     own desktop), so they do nothing there and say so in the log. AltTab finds such elements another way.
-/// W, M and F on an app without windows never come here (Core: `WindowAction.needsAWindow`).
+///     own desktop), so they do nothing there and say so in the log. AltTab finds such elements another way;
+///   - no beep: W, M and F on an app without windows do nothing, silently, where AltTab beeps. They never come here
+///     (Core: `WindowAction.needsAWindow`).
 ///
 /// The file reads in the order of one action: the key runs it (WindowActions) · macOS answers (ActionResults).
 @MainActor
@@ -107,6 +108,8 @@ final class WindowActions {
 
     /// AltTab's order for W and M on a full-screen window: out of full screen, then the step a second later. Any other
     /// window: the step at once.
+    /// The step runs even when ⌥ was released meanwhile, as AltTab's does. The wheel's watch on the window has then
+    /// ended, so a wheel opened within that second keeps the slice until the next ⌥Tab (S7 review LOW-3; D46).
     private func afterLeavingFullScreen(_ window: AXUIElement, then step: @escaping @MainActor () -> Void) {
         guard window.bool(Self.fullScreen) == true else {
             step()

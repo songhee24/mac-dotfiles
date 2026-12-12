@@ -34,9 +34,26 @@ struct ServerWindowInfo: Equatable {
 struct RunningApp: Equatable {
     let pid: pid_t
     let name: String
+    /// Its bundle id; nil for a program without a bundle. One rule reads it: Finder (decision 50).
+    let bundleID: String?
     /// Its activation policy is `.regular`: it has a Dock icon. Menu-bar apps, Roundel too, are `.accessory`.
     let isRegular: Bool
     let isHidden: Bool
+    /// It has quit. NSWorkspace may still list it then, as on its terminate notification, when Q's list is read.
+    let isTerminated: Bool
+
+    /// 2026-12-12 (S7 review): `bundleID` came with the Finder rule and `isTerminated` with LOW-2. They default to nil
+    /// and false, as only their own rules' tests need them.
+    init(
+        pid: pid_t, name: String, bundleID: String? = nil, isRegular: Bool, isHidden: Bool, isTerminated: Bool = false
+    ) {
+        self.pid = pid
+        self.name = name
+        self.bundleID = bundleID
+        self.isRegular = isRegular
+        self.isHidden = isHidden
+        self.isTerminated = isTerminated
+    }
 }
 
 /// A window as AX describes it: one on the desktop on screen, or a minimized one.
@@ -52,13 +69,15 @@ struct AXWindowInfo: Equatable {
 enum WindowRules {
     // MARK: - 2. The rules
 
-    /// Whether the wheel lists any window of this app: only a regular app's. The catalog asks AX only where this
-    /// says yes, so the many menu-bar apps cost nothing on a ⌥Tab.
+    /// Whether the wheel lists any window of this app: only a regular app's, while it runs. The catalog asks AX only
+    /// where this says yes, so the many menu-bar apps cost nothing on a ⌥Tab.
     ///
     /// 2026-12-12 (S4): the brief's `shows(role:subrole:isRegularApp:)` became this and `shows(role:subrole:)`: the
     /// app is checked once, before any AX call, not with each window.
+    /// 2026-12-12 (S7 review LOW-2): never an app that has quit, so a list read on its terminate notification shows
+    /// none of its windows and no app without windows for it. (← `app.isRegular` alone: the catalog left them out.)
     static func listsWindows(of app: RunningApp) -> Bool {
-        app.isRegular
+        app.isRegular && !app.isTerminated
     }
 
     /// Whether a window AX describes shows: a standard window or a dialog. Not a tooltip, a popover, a sheet (it is
@@ -159,10 +178,13 @@ enum WindowRules {
     /// the order of `apps` (NSWorkspace's), each once, and keep the app's hidden state, which H changes.
     ///
     /// Choosing one switches to the app (WindowFocus); W, M and F do nothing there (SwitcherState).
+    ///
+    /// 2026-12-12 (S7 review MEDIUM-1): never Finder. It always runs, for the desktop, and his AltTab's default
+    /// blacklist hides it when it has no open window (decision 50). Its windows still show.
     static func appsWithoutWindows(_ apps: [RunningApp], listed windows: [WindowEntry]) -> [WindowEntry] {
         // The apps that already have a slice; each app taken below joins them, so an app listed twice comes once.
         var pidsWithASlice = Set(windows.map(\.pid))
-        return apps.filter(listsWindows(of:)).compactMap { app in
+        return apps.filter { listsWindows(of: $0) && $0.bundleID != finderBundleID }.compactMap { app in
             guard pidsWithASlice.insert(app.pid).inserted else { return nil }
             return WindowEntry(
                 windowID: nil, pid: app.pid, appName: app.name, title: "",
@@ -171,6 +193,7 @@ enum WindowRules {
         }
     }
 
+    private static let finderBundleID = "com.apple.finder"
     private static let windowRole = "AXWindow"
     private static let shownSubroles: Set<String> = ["AXStandardWindow", "AXDialog"]
     private static let ordinaryWindowLayer = 0
