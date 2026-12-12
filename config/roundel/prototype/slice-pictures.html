@@ -1,0 +1,214 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway (2026-12-12). Question: how should each slice of the wheel show a picture of its window?
+     (Akara: a screenshot of the open window in every slice, to see what is open.) Three looks side by side, at the size
+     they have on screen, and look 4, the wheel's size since decision 69. Tab, the arrow keys or the mouse choose a slice; "12 windows" shows a full page.
+     Open it by double-click. The windows are made up, drawn at a real window's size (1710 × 1073) and scaled down, so
+     the pictures are as readable as real ones would be. The wheel itself is roundel-prototype.html's variant A2. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roundel: pictures in the slices</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; color: #eef2f8; font: 14px/1.45 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+         background: linear-gradient(135deg, #1d2b44 0%, #3a2b4f 45%, #6b3b45 100%) fixed; }
+  header { display: flex; align-items: center; justify-content: center; gap: 22px; padding: 18px 20px 4px; flex-wrap: wrap; }
+  h1 { font-size: 20px; margin: 0; }
+  header button { font: inherit; color: inherit; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22);
+                  border-radius: 8px; padding: 5px 12px; cursor: pointer; }
+  header button.on { background: #5b9dff; border-color: #5b9dff; }
+  kbd { background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25); border-radius: 5px; padding: 0 6px; font: 12px ui-monospace, monospace; }
+  main { display: flex; justify-content: center; align-items: center; gap: 14px; padding: 4px 10px 20px; flex-wrap: wrap; }
+  figure { margin: 0; text-align: center; }
+  figcaption { font-size: 15px; margin-bottom: 8px; } figcaption b { display: inline-block; width: 28px; height: 28px; line-height: 28px;
+               border-radius: 50%; background: #fff; color: #111; margin-right: 8px; }
+  svg { display: block; } svg text { user-select: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Which wheel: 1, 2 or 3? He chose 1, then 4</h1>
+  <span><button data-count="7" class="on">7 windows</button> <button data-count="12">12 windows</button></span>
+  <span><kbd>Tab</kbd> or the mouse chooses a slice</span>
+</header>
+<main id="looks"></main>
+
+<script>
+// ---- The windows: made-up content at a real window's size.
+const W = 1710, H = 1073;
+const rect = (x, y, w, h, fill, r = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}"/>`;
+const text = (x, y, s, size = 15, fill = "#333", extra = "") => `<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" ${extra}>${s}</text>`;
+const many = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join("");
+const lights = (y = 20) => ["#ff5f57", "#febc2e", "#28c840"].map((c, i) => `<circle cx="${22 + i * 22}" cy="${y}" r="7" fill="${c}"/>`).join("");
+const WORDS = "the plan for next week is ready and everyone can read it before we meet on Friday so please add your notes there".split(" ");
+const words = (n, from = 0) => many(n, i => WORDS[(from * 7 + i * 3) % WORDS.length] + " ");
+
+const chromeFrame = (tabs, page) => rect(0, 0, W, 44, "#d7dde8") + lights(22)
+  + tabs.map((t, i) => rect(100 + i * 250, 8, 240, 36, i ? "#c6cedd" : "#fff", 10) + text(120 + i * 250, 31, t, 14)).join("")
+  + rect(0, 44, W, 46, "#fff") + rect(120, 51, 1180, 32, "#eef1f6", 16) + page;
+
+const PAGES = {
+  terminal: () => rect(0, 0, W, H, "#12161d") + lights() + text(760, 26, "~/projects — zsh", 14, "#8b95a7") + many(42, i => {
+    const y = 66 + i * 23, kind = i % 7;
+    return kind === 0 ? text(24, y, "❯", 16, "#7ee787", 'font-family="monospace"') + text(48, y, ["git status", "npm test", "swift build", "ls -la"][i % 4], 16, "#e6edf3", 'font-family="monospace"')
+      : text(48, y, (kind === 3 ? "✓ " : "") + words(5 + (i * 5) % 11, i), 16, ["#9aa6ba", "#79c0ff", "#9aa6ba", "#7ee787", "#d2a8ff", "#9aa6ba", "#ffa657"][kind], 'font-family="monospace"'); }),
+  logs: () => rect(0, 0, W, H, "#0d1117") + lights() + many(43, i => text(24, 62 + i * 23, `12:${10 + i}:07  ${["INFO ", "INFO ", "WARN ", "INFO "][i % 4]}`, 16, i % 4 === 2 ? "#ffa657" : "#79c0ff", 'font-family="monospace"')
+    + text(220, 62 + i * 23, words(6 + (i * 3) % 10, i), 16, "#8b949e", 'font-family="monospace"')),
+  inbox: () => rect(0, 0, W, H, "#fff") + chromeFrame(["Inbox", "Calendar", "Docs"], rect(0, 90, 260, H, "#f3f6fc") + rect(20, 110, 150, 54, "#c2e7ff", 16) + text(52, 143, "Compose", 16, "#001d35")
+    + ["Inbox", "Starred", "Sent", "Drafts", "Travel", "Receipts"].map((t, i) => (i ? "" : rect(8, 186, 240, 34, "#d3e3fd", 17)) + text(44, 209 + i * 38, t, 15)).join("")
+    + many(22, i => (i % 3 ? "" : rect(272, 108 + i * 42, W - 290, 42, "#f2f6fc")) + text(300, 135 + i * 42, ["Book club", "Weather", "Library", "Design team", "City news", "Train tickets"][i % 6], 15, "#111", i % 3 ? "" : 'font-weight="700"') + text(520, 135 + i * 42, words(12, i), 15, "#5f6368") + text(1600, 135 + i * 42, `${12 - (i >> 2)} Dec`, 14, "#5f6368"))),
+  map: () => rect(0, 0, W, H, "#e8f0e4") + `<path d="M0 760 Q420 640 760 800 T1710 690 V1073 H0Z" fill="#9fd0ee"/><path d="M1040 90 q180 210 70 420 q-240 90 -330 -90z" fill="#bfe0b0"/>`
+    + many(9, i => `<path d="M${i * 220 - 60} 90 L${i * 190 + 160} 820" stroke="#fff" stroke-width="14"/>`) + many(6, i => `<path d="M0 ${170 + i * 105} L${W} ${110 + i * 112}" stroke="#fff" stroke-width="12"/>`)
+    + `<path d="M0 560 Q700 420 1710 330" stroke="#fbc75a" stroke-width="22" fill="none"/><path d="M520 90 Q640 520 1230 620" stroke="#3c78f0" stroke-width="16" fill="none"/><path d="M1230 620 m-24 -44 a24 24 0 1 1 48 0 q0 22 -24 44 q-24 -22 -24 -44z" fill="#e8453c"/>`
+    + chromeFrame(["Map", "Inbox"], rect(24, 110, 400, 360, "#fff", 16) + rect(44, 128, 360, 46, "#eef1f6", 23) + text(70, 157, "Park, west gate", 17) + many(5, i => text(50, 214 + i * 48, ["18 min by car", "Fastest route now", "42 min by bus", "Leave at 9:30", "Share this trip"][i], 17, "#444"))),
+  video: () => rect(0, 0, W, H, "#fff") + chromeFrame(["How bridges are built", "Inbox"], rect(40, 112, 1130, 636, "#0f172a", 14) + `<path d="M40 560 Q600 260 1170 560 V748 H40Z" fill="#1d4e79"/><path d="M80 600 H1130 M300 600 V380 M900 600 V380 M80 600 Q300 330 600 560 T1130 600" stroke="#f3a683" stroke-width="14" fill="none"/><circle cx="605" cy="430" r="52" fill="#000" opacity=".55"/><path d="M588 402 l44 28 l-44 28z" fill="#fff"/>`
+    + text(40, 800, "How bridges are built", 28, "#111", 'font-weight="700"') + many(4, i => text(40, 846 + i * 30, words(14, i), 16, "#555")) + many(7, i => rect(1210, 112 + i * 132, 210, 118, ["#264653", "#2a9d8f", "#e9c46a", "#f4a261", "#e76f51", "#6d597a", "#355070"][i], 10) + text(1436, 146 + i * 132, words(4, i), 15) + text(1436, 172 + i * 132, "12 min", 14, "#777"))),
+  telegram: () => rect(0, 0, W, H, "#c9dfc0") + rect(0, 0, 420, H, "#fff") + lights(26) + rect(20, 52, 380, 36, "#eef1f5", 18) + many(13, i => (i === 1 ? rect(0, 104 + i * 74, 420, 74, "#3e9be9") : "") + `<circle cx="46" cy="${141 + i * 74}" r="26" fill="${["#f28b82", "#fbbc04", "#34a853", "#4285f4", "#a142f4", "#ff8bcb"][i % 6]}"/>`
+      + text(86, 134 + i * 74, ["Family", "Weekend trip", "Book club", "Neighbours", "Football", "Recipes"][i % 6], 17, i === 1 ? "#fff" : "#111", 'font-weight="600"') + text(86, 158 + i * 74, words(5, i), 15, i === 1 ? "#e3f1ff" : "#7a8694"))
+    + rect(420, 0, W - 420, 62, "#fff") + text(446, 38, "Weekend trip", 18, "#111", 'font-weight="600"') + many(9, i => { const mine = i % 3 === 1, w = 360 + (i * 97) % 300, x = mine ? W - w - 40 : 450;
+      return rect(x, 92 + i * 102, w, 82, mine ? "#e1ffc7" : "#fff", 18) + text(x + 18, 126 + i * 102, words(6, i), 16) + text(x + 18, 152 + i * 102, words(4, i + 3), 16); }) + rect(420, H - 60, W - 420, 60, "#fff"),
+  whatsapp: () => rect(0, 0, W, H, "#efe7dd") + rect(0, 0, 440, H, "#fff") + lights(26) + many(13, i => `<circle cx="48" cy="${110 + i * 76}" r="27" fill="${["#8ecae6", "#ffb703", "#90be6d", "#b5838d"][i % 4]}"/>` + text(92, 104 + i * 76, ["Anna", "Gym", "School group", "Max"][i % 4], 17, "#111", 'font-weight="600"') + text(92, 128 + i * 76, words(5, i + 2), 15, "#667781"))
+    + rect(440, 0, W - 440, 64, "#f0f2f5") + many(8, i => { const mine = i % 2, w = 320 + (i * 83) % 280, x = mine ? W - w - 50 : 480; return rect(x, 96 + i * 112, w, 78, mine ? "#d9fdd3" : "#fff", 12) + text(x + 16, 128 + i * 112, words(6, i), 16) + text(x + 16, 154 + i * 112, words(3, i + 1), 16); }),
+  editor: () => rect(0, 0, W, H, "#1e2127") + rect(0, 0, 300, H, "#181a1f") + lights() + many(26, i => text(28 + (i % 4 ? 22 : 0), 78 + i * 34, i % 4 ? "Wheel" + i + ".swift" : "Sources", 15, i % 4 ? "#9aa3b5" : "#dfe5ee")) + many(40, i => text(340, 70 + i * 25, String(i + 1), 15, "#4b5263", 'font-family="monospace"')
+      + (i % 6 === 5 ? "" : text(390 + (i % 5) * 26, 70 + i * 25, ["func", "let", "if", "return", "case"][i % 5], 16, "#c678dd", 'font-family="monospace"') + text(470 + (i % 5) * 26, 70 + i * 25, words(3 + i % 6, i), 16, ["#e5c07b", "#abb2bf", "#98c379", "#61afef"][i % 4], 'font-family="monospace"'))),
+  finder: () => rect(0, 0, W, H, "#fff") + rect(0, 0, 270, H, "#eceff3") + lights(28) + ["Recents", "Desktop", "Documents", "Downloads", "Pictures", "Music"].map((t, i) => (i === 3 ? rect(10, 182, 250, 32, "#d3dae4", 8) : "") + text(48, 96 + i * 36, t, 16)).join("") + text(310, 38, "Downloads", 18, "#222", 'font-weight="700"')
+    + many(35, i => { const x = 320 + (i % 7) * 195, y = 92 + Math.floor(i / 7) * 190; return (i % 3 ? rect(x + 22, y, 86, 108, "#fff", 4) + rect(x + 22, y, 86, 108, ["#f1c40f33", "#e74c3c33", "#2ecc7133"][i % 3], 4) + rect(x + 34, y + 18, 60, 6, "#aab") + rect(x + 34, y + 34, 48, 6, "#aab") : `<path d="M${x} ${y + 18} h44 l12 14 h74 v76 h-130z" fill="#63b4f6"/>`) + text(x + 6, y + 138, ["Trips", "plan.pdf", "photo.png"][i % 3], 15); }),
+  screenshots: () => rect(0, 0, W, H, "#fff") + rect(0, 0, 270, H, "#eceff3") + lights(28) + text(310, 38, "Screenshots", 18, "#222", 'font-weight="700"') + many(20, i => { const x = 310 + (i % 5) * 272, y = 80 + Math.floor(i / 5) * 238; return rect(x, y, 246, 154, ["#26364f", "#f4f6f9", "#dfe8d8", "#12161d"][i % 4], 6) + rect(x + 16, y + 22, 120, 10, "#9ab") + rect(x + 16, y + 44, 180, 10, "#9ab") + rect(x + 16, y + 66, 90, 10, "#9ab") + text(x + 36, y + 182, `Screen ${i + 1}.png`, 15); }),
+  notes: () => rect(0, 0, W, H, "#fff") + rect(0, 0, 230, H, "#f1f0ee") + rect(230, 0, 360, H, "#faf9f7") + lights(26) + many(11, i => (i ? "" : rect(242, 70, 336, 76, "#ffe08a", 10)) + text(262, 102 + i * 86, ["Shopping", "Ideas", "Books to read", "Packing list"][i % 4], 17, "#222", 'font-weight="600"') + text(262, 128 + i * 86, words(4, i), 15, "#888"))
+    + text(640, 96, "Shopping", 34, "#222", 'font-weight="700"') + many(12, i => `<circle cx="654" cy="${150 + i * 44}" r="11" fill="${i % 3 ? "none" : "#f5b301"}" stroke="#c9c4ba" stroke-width="2"/>` + text(684, 156 + i * 44, words(3, i), 19)),
+  calendar: () => rect(0, 0, W, H, "#fff") + lights(26) + text(300, 56, "December 2026", 32, "#222", 'font-weight="700"') + many(8, i => rect(i * 244, 90, 1, H, "#e2e5ea")) + many(6, i => rect(0, 90 + i * 196, W, 1, "#e2e5ea")) + many(35, i => { const x = (i % 7) * 244, y = 90 + Math.floor(i / 7) * 196;
+      return text(x + 206, y + 30, String(i % 31 + 1), 18, "#555") + (i % 3 ? "" : rect(x + 6, y + 44, 228, 28, "#d0e4ff", 6) + text(x + 14, y + 64, words(2, i), 15, "#1a56a8")) + (i % 4 ? "" : rect(x + 6, y + 78, 228, 28, "#ffe1cc", 6) + text(x + 14, y + 98, words(2, i + 2), 15, "#a4501a")); }),
+};
+
+const win = (id, name, title, page, badge) => ({ id, name, title, page, badge });
+const ghostty = "com.mitchellh.ghostty", chrome = "com.google.Chrome";
+const SEVEN = [
+  win(ghostty, "Ghostty", "~/projects — zsh", "terminal"), win(chrome, "Google Chrome", "Inbox", "inbox", "1/2"),
+  win("com.tdesktop.Telegram", "Telegram", "Weekend trip", "telegram"), win(chrome, "Google Chrome", "Park, west gate", "map", "2/2"),
+  win("com.apple.finder", "Finder", "Downloads", "finder"), win("com.apple.Notes", "Notes", "Shopping", "notes"),
+  win("com.apple.iCal", "Calendar", "December 2026", "calendar"),
+];
+const TWELVE = [
+  win(ghostty, "Ghostty", "~/projects — zsh", "terminal", "1/2"), win(chrome, "Google Chrome", "Inbox", "inbox", "1/3"),
+  win("com.tdesktop.Telegram", "Telegram", "Weekend trip", "telegram"), win(chrome, "Google Chrome", "Park, west gate", "map", "2/3"),
+  win("com.apple.finder", "Finder", "Downloads", "finder", "1/2"), win("com.apple.Notes", "Notes", "Shopping", "notes"),
+  win("com.apple.iCal", "Calendar", "December 2026", "calendar"), win("dev.zed.Zed", "Zed", "Wheel.swift", "editor"),
+  win(chrome, "Google Chrome", "How bridges are built", "video", "3/3"), win("net.whatsapp.WhatsApp", "WhatsApp", "WhatsApp", "whatsapp"),
+  win("com.apple.finder", "Finder", "Screenshots", "screenshots", "2/2"), win(ghostty, "Ghostty", "server log", "logs", "2/2"),
+];
+
+/** Each page as a bitmap, as a real screenshot would be. */
+async function pictureOf(page) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="-apple-system, sans-serif">${PAGES[page]()}</svg>`;
+  const image = new Image();
+  image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  await image.decode();
+  const canvas = Object.assign(document.createElement("canvas"), { width: W / 2, height: Math.round(H / 2) });
+  const pen = canvas.getContext("2d");
+  pen.imageSmoothingQuality = "high";
+  pen.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/png");
+}
+
+// ---- The three looks.
+const LOOKS = [
+  { name: "Small pictures, the wheel stays as big as now", size: 500, r1: 112, r2: 236, centre: 124, icon: 24, card: n => n <= 8 ? 98 : 74 },
+  { name: "The picture fills the whole slice", size: 500, r1: 112, r2: 236, centre: 124, icon: 34, fills: true },
+  { name: "A bigger wheel with bigger pictures", size: 660, r1: 138, r2: 322, centre: 172, icon: 32, card: n => n <= 8 ? 144 : 104 },
+  { name: "His pick: look 1, a little smaller than 3", size: 620, r1: 126, r2: 300, centre: 156, icon: 30, card: n => n <= 8 ? 128 : 94 },
+];
+let wins = SEVEN, chosen = 1;
+const pictures = {};
+
+const at = (c, r, deg) => { const a = deg * Math.PI / 180; return [c + r * Math.sin(a), c - r * Math.cos(a)]; };
+function sector(c, r1, r2, a0, a1) {
+  const [x0, y0] = at(c, r2, a0), [x1, y1] = at(c, r2, a1), [x2, y2] = at(c, r1, a1), [x3, y3] = at(c, r1, a0);
+  return `M${x0},${y0} A${r2},${r2} 0 0 1 ${x1},${y1} L${x2},${y2} A${r1},${r1} 0 0 0 ${x3},${y3} Z`;
+}
+/** The box around a slice. */
+function boxOf(c, r1, r2, a0, a1) {
+  const points = Array.from({ length: 41 }, (_, i) => a0 + (a1 - a0) * i / 40).flatMap(a => [at(c, r1, a), at(c, r2, a)]);
+  const xs = points.map(p => p[0]), ys = points.map(p => p[1]), x = Math.min(...xs), y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+/** A window's picture as a small card. */
+const card = (w, x, y, width, id, edge) => { const h = width * H / W;
+  return `<clipPath id="${id}"><rect x="${x - width / 2}" y="${y - h / 2}" width="${width}" height="${h}" rx="5"/></clipPath>
+    <image href="${pictures[w.page]}" x="${x - width / 2}" y="${y - h / 2}" width="${width}" height="${h}" clip-path="url(#${id})"/>
+    <rect x="${x - width / 2}" y="${y - h / 2}" width="${width}" height="${h}" rx="5" fill="none" stroke="${edge.colour}" stroke-width="${edge.width}"/>`; };
+const chip = (x, y, s, r = 8) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#0c1018" fill-opacity=".85"/><text x="${x}" y="${y + 3.5}" font-size="10" font-weight="600" fill="#dbe6f7" text-anchor="middle">${s}</text>`;
+
+function wheel(look, k) {
+  const { size, r1, r2 } = look, c = size / 2, n = wins.length, step = 360 / n, mid = (r1 + r2) / 2, id = s => `l${k}-${s}`;
+  const edges = i => [i * step - step / 2, i * step + step / 2];
+  let s = `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" data-look="${k}"><defs>
+    <radialGradient id="${id("glass")}"><stop offset="60%" stop-color="#151b26" stop-opacity=".92"/><stop offset="100%" stop-color="#0c1018" stop-opacity=".96"/></radialGradient>
+    <radialGradient id="${id("light")}"><stop offset="45%" stop-color="#5b9dff" stop-opacity=".05"/><stop offset="100%" stop-color="#8ab8ff" stop-opacity=".55"/></radialGradient>
+    <filter id="${id("glow")}"><feGaussianBlur stdDeviation="3"/></filter>
+    <filter id="${id("shadow")}" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="1" stdDeviation="2" flood-opacity=".7"/></filter></defs>
+    <circle cx="${c}" cy="${c}" r="${r2}" fill="url(#${id("glass")})" stroke="rgba(255,255,255,.12)"/>`;
+
+  if (look.fills) wins.forEach((w, i) => {       // the picture cut to the slice's shape, the others darker
+    const path = sector(c, r1, r2, ...edges(i)), box = boxOf(c, r1, r2, ...edges(i));
+    const wide = Math.max(box.w, box.h * W / H), high = wide * H / W, x = box.x + box.w / 2, y = box.y + box.h / 2;
+    s += `<clipPath id="${id("s" + i)}"><path d="${path}"/></clipPath><g clip-path="url(#${id("s" + i)})">
+      <image href="${pictures[w.page]}" x="${x - wide / 2}" y="${y - high / 2}" width="${wide}" height="${high}"/>
+      <path d="${path}" fill="#0a0e16" fill-opacity="${i === chosen ? 0.06 : 0.5}"/></g>`;
+  });
+  for (let i = 0; i < n; i++) { const [x0, y0] = at(c, r1, edges(i)[1]), [x1, y1] = at(c, r2, edges(i)[1]);
+    s += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${look.fills ? "#0c1018" : "rgba(255,255,255,.08)"}" stroke-width="${look.fills ? 3 : 1}"/>`; }
+  if (!look.fills) s += `<path d="${sector(c, r1, r2, ...edges(chosen))}" fill="url(#${id("light")})"/>`;
+  const [ax, ay] = at(c, r2 - 3, edges(chosen)[0] + 2), [bx, by] = at(c, r2 - 3, edges(chosen)[1] - 2);
+  s += `<path d="M${ax},${ay} A${r2 - 3},${r2 - 3} 0 0 1 ${bx},${by}" stroke="#9cc3ff" stroke-width="${look.fills ? 6 : 3}" fill="none" filter="url(#${id("glow")})"/>`;
+
+  wins.forEach((w, i) => {
+    const on = i === chosen, icon = look.icon * (on ? 1.15 : 1);
+    if (look.fills) {
+      const [x, y] = at(c, mid, i * step);
+      s += `<image href="icons/${w.id}.png" x="${x - icon / 2}" y="${y - icon / 2}" width="${icon}" height="${icon}" filter="url(#${id("shadow")})"/>` + chip(x + icon / 2 + 3, y - icon / 2 + 1, i + 1);
+      return;
+    }
+    const [x, y0] = at(c, mid, i * step), y = y0 - look.icon * 0.2, width = look.card(n) * (on ? 1.1 : 1), h = width * H / W;
+    s += `<g opacity="${on ? 1 : 0.86}">${card(w, x, y, width, id("c" + i), on ? { colour: "#9cc3ff", width: 2.5 } : { colour: "rgba(255,255,255,.22)", width: 1 })}
+      <image href="icons/${w.id}.png" x="${x - icon / 2}" y="${y + h / 2 - icon * 0.58}" width="${icon}" height="${icon}" filter="url(#${id("shadow")})"/></g>` + chip(x - width / 2 + 3, y - h / 2 + 3, i + 1);
+  });
+
+  const w = wins[chosen], big = look.centre, bigHeight = big * H / W, room = r1 - 4;
+  s += `<circle cx="${c}" cy="${c}" r="${room}" fill="#0e131c" stroke="rgba(255,255,255,.10)"/>
+    <text x="${c}" y="${c - room * 0.47}" font-size="${look.size > 500 ? 16 : 14}" font-weight="600" fill="#eef2f8" text-anchor="middle">${w.name}</text>
+    <text x="${c}" y="${c - room * 0.31}" font-size="${look.size > 500 ? 12.5 : 11}" fill="#9aa6ba" text-anchor="middle">${w.title}</text>
+    ${card(w, c, c - room * 0.2 + bigHeight / 2, big, id("centre"), { colour: "rgba(255,255,255,.2)", width: 1 })}</svg>`;
+  return s;
+}
+
+const looks = document.getElementById("looks");
+function render() {
+  looks.innerHTML = LOOKS.map((look, k) => `<figure><figcaption><b>${k + 1}</b>${look.name}</figcaption>${wheel(look, k)}</figure>`).join("");
+}
+const choose = i => { const next = (i + wins.length) % wins.length; if (next !== chosen) { chosen = next; render(); } };
+
+addEventListener("keydown", e => {
+  if (e.key === "Tab" || e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); choose(chosen + (e.shiftKey || e.key === "ArrowLeft" ? -1 : 1)); }
+});
+looks.addEventListener("mousemove", e => {
+  const svg = e.target.closest("svg"); if (!svg) return;
+  const box = svg.getBoundingClientRect(), dx = e.clientX - box.left - box.width / 2, dy = e.clientY - box.top - box.height / 2;
+  if (Math.hypot(dx, dy) < 46) return;
+  const step = 360 / wins.length;
+  choose(Math.floor(((Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360 + step / 2) / step));
+});
+document.querySelectorAll("header button").forEach(button => button.addEventListener("click", () => {
+  wins = button.dataset.count === "12" ? TWELVE : SEVEN; chosen = 1;
+  document.querySelectorAll("header button").forEach(b => b.classList.toggle("on", b === button));
+  button.blur(); render();
+}));
+
+(async () => {
+  if (new URLSearchParams(location.search).get("windows") === "12") document.querySelector('[data-count="12"]').click();
+  for (const page of Object.keys(PAGES)) pictures[page] = await pictureOf(page);
+  render();
+})();
+</script>
+</body>
+</html>

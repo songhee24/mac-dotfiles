@@ -16,8 +16,8 @@ struct WindowEntry: Equatable {
     let windowID: CGWindowID?
     let pid: pid_t
     let appName: String
-    /// Empty for an app without windows. A window on another desktop read without Screen Recording has its app's
-    /// name here (S4: macOS gives no window names without it).
+    /// Empty for an app without windows. The app's name for a window on another desktop read without Screen Recording
+    /// (S4: macOS gives no window names without it), and for one its late app never told of (decision 63).
     let title: String
     let isMinimized: Bool
     let isAppHidden: Bool

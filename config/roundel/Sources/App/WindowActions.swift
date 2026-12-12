@@ -15,12 +15,12 @@ import ApplicationServices
 ///     the animation out of full screen (AltTab's comment).
 ///   - Q asks the app to quit, the normal way: it may ask to save, or say no. Finder only when it shows a Quit item.
 ///   - H hides the app, or shows a hidden one, by its state now. Showing it does not activate it.
-/// Three differences from AltTab, all on purpose (decision 46; ← "Two", S7 review LOW-S1, 2026-12-12):
+/// Two differences from AltTab, both on purpose (decision 46):
 ///   - a second Q never force-quits (AltTab's does; the S7 brief: never force, his apps hold unsaved work);
-///   - W, M and F need the window's AX element, which a window on another desktop lacks (AX lists a window only on its
-///     own desktop), so they do nothing there and say so in the log. AltTab finds such elements another way;
 ///   - no beep: W, M and F on an app without windows do nothing, silently, where AltTab beeps. They never come here
 ///     (Core: `WindowAction.needsAWindow`).
+/// (← 2026-12-12, decision 62: a third one, W, M and F did nothing on a window on another desktop, for want of its AX
+/// element. The switch needs that element too, so they have it now.)
 ///
 /// The file reads in the order of one action: the key runs it (WindowActions) · macOS answers (ActionResults).
 @MainActor
@@ -88,19 +88,17 @@ final class WindowActions {
         }
     }
 
-    /// Not watched: the window keeps its slice either way, and a list read on its full-screen desktop would leave the
-    /// windows of the desktop it came from without AX elements, so W, M and F on them would stop working. Decision 7
-    /// names W, M, Q and H for the refresh.
+    /// Not watched: the window keeps its slice either way. Decision 7 names W, M, Q and H for the refresh.
     private func toggleFullScreen(_ entry: WindowEntry) {
         guard let window = axWindow(of: entry, for: "full screen") else { return }
         let isFullScreen = window.bool(Self.fullScreen) == true
         report(window.set(Self.fullScreen, to: !isFullScreen), isFullScreen ? "leave full screen" : "full screen")
     }
 
-    /// The window's AX element from the wheel's last list; nil, said in the log, for a window on another desktop.
+    /// The window's AX element; nil, said in the log, when it has none.
     private func axWindow(of entry: WindowEntry, for step: String) -> AXUIElement? {
-        guard let windowID = entry.windowID, let window = catalog.axElement(of: windowID) else {
-            log("action: no \(step) for \(entry.logText): AX lists it only on its own desktop")
+        guard let windowID = entry.windowID, let window = catalog.axElement(of: windowID, in: entry.pid) else {
+            log("action: no \(step) for \(entry.logText): no AX element")
             return nil
         }
         return window
@@ -108,8 +106,8 @@ final class WindowActions {
 
     /// AltTab's order for W and M on a full-screen window: out of full screen, then the step a second later. Any other
     /// window: the step at once.
-    /// The step runs even when ⌥ was released meanwhile, as AltTab's does. The wheel's watch on the window has then
-    /// ended, so a wheel opened within that second keeps the slice until the next ⌥Tab (S7 review LOW-3; D46).
+    /// The step runs even when ⌘ was released meanwhile, as AltTab's does. The wheel's watch on the window has then
+    /// ended, so a wheel opened within that second keeps the slice until the next ⌘Tab (S7 review LOW-3; D46).
     private func afterLeavingFullScreen(_ window: AXUIElement, then step: @escaping @MainActor () -> Void) {
         guard window.bool(Self.fullScreen) == true else {
             step()
@@ -203,7 +201,7 @@ private final class ActionResults {
             MainActor.assumeIsolated { results.heard(name) }
         }
         guard AXObserverCreate(entry.pid, callback, &created) == .success, let observer = created else {
-            log("action: \(entry.logText) cannot be watched, so the wheel shows its change at the next ⌥Tab")
+            log("action: \(entry.logText) cannot be watched, so the wheel shows its change at the next ⌘Tab")
             return
         }
         // WindowActions keeps this object for the whole run, so the observer may hold it unretained.

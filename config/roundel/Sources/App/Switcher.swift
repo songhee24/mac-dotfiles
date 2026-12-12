@@ -1,8 +1,8 @@
 import AppKit
 import Carbon.HIToolbox
 
-/// The app's half of a switch: it holds the switcher's state, decides what ⌥Tab does, gives each event to Core's
-/// `reduce`, runs the effects, and keeps the key tap on from the hotkey until the wheel closes; a quick ⌥Tab turns it
+/// The app's half of a switch: it holds the switcher's state, decides what ⌘Tab does, gives each event to Core's
+/// `reduce`, runs the effects, and keeps the key tap on from the hotkey until the wheel closes; a quick ⌘Tab turns it
 /// on and off inside the hotkey (decision 3; S3 re-check F2, 2026-12-12).
 ///
 /// S4 (2026-12-12): the list is the real one (WindowCatalog in FocusTracker's recent order) and `focus` switches
@@ -15,8 +15,8 @@ import Carbon.HIToolbox
 /// (← S3: every effect was only a log line, and the list came from a closure that main.swift filled with placeholder
 /// windows: `git show bdd1911:config/roundel/Sources/App/Switcher.swift`.)
 ///
-/// The file reads in the order of one ⌥Tab: the hotkey (Accessibility, the drop, the tap) · the list · reduce · the
-/// effects.
+/// The file reads in the order of one ⌘Tab: the hotkey (Accessibility, an open wheel, the tap) · the list · reduce ·
+/// the effects.
 @MainActor
 final class Switcher {
     private var state: SwitcherState = .closed
@@ -43,9 +43,9 @@ final class Switcher {
         self.windowActions = windowActions
     }
 
-    /// ⌥Tab, from the Carbon hotkey. `pressedAt`: the press's time on Carbon's event clock (seconds since startup).
+    /// ⌘Tab, from the Carbon hotkey. `pressedAt`: the press's time on Carbon's event clock (seconds since startup).
     func hotkeyPressed(at pressedAt: TimeInterval) {
-        // 1. Accessibility, checked first at every press (S3 review L5): the wheel needs the key tap to hear ⌥
+        // 1. Accessibility, checked first at every press (S3 review L5): the wheel needs the key tap to hear ⌘
         //    released, and the tap needs Accessibility. When macOS has taken it away, an open wheel closes, as its
         //    tap hears nothing any more.
         guard Permission.accessibility.isGranted else {
@@ -55,35 +55,35 @@ final class Switcher {
             return
         }
 
-        // 2. An open wheel: its key tap is the one source of keys, so the hotkey is dropped, before any window list
-        //    is made. Decision 28's table says when this becomes a `.tab`; the times let the live check decide.
+        // 2. An open wheel: a Tab its key tap did not hear, so it counts as one (decision 59). While a password field
+        //    is focused, macOS hides key presses from every tap, and Tab works only this way.
+        //    ← 2026-12-12: it was dropped until the live check settled decision 28's table (row i: the tap heard all
+        //    26 Tabs, and Carbon reported none of them). One press can step twice only after a tap timeout.
         guard !state.isOpen else {
-            log("hotkey: dropped on an open wheel; "
+            log("hotkey: on an open wheel, so it is a Tab; "
                 + Self.describe(pressedAt: pressedAt, handledAt: GetCurrentEventTime(), tapOnSince: keyTap.onSince))
-            // 2026-12-12 (S3 re-check F3b): a tap whose port macOS has made invalid hears nothing, so the open wheel
-            // would stay open and drop every ⌥Tab from now on. It closes without switching instead.
-            if !keyTap.portIsValid {
-                log("hotkey: the key tap is gone, so the open wheel closes")
-                send(.escape)
-            }
+            // 2026-12-12 (S3 re-check F3b): a tap whose port macOS has made invalid does not hear ⌘ released either,
+            // so the open wheel closes without switching.
+            if !keyTap.portIsValid { log("hotkey: the key tap is gone, so the open wheel closes") }
+            send(keyTap.portIsValid ? .tab : .escape)
             return
         }
 
-        // 3. A closed wheel opens: the tap goes on first, then ⌥ is read, then the list is made (S3 review M1).
-        //    Keys pressed meanwhile, such as a fast second Tab, wait in the tap and arrive in order. On a quick ⌥Tab
+        // 3. A closed wheel opens: the tap goes on first, then ⌘ is read, then the list is made (S3 review M1).
+        //    Keys pressed meanwhile, such as a fast second Tab, wait in the tap and arrive in order. On a quick ⌘Tab
         //    too: keys typed during the build then reach the window switched to (decision 32). The keyboard waits
-        //    for the `list:` time, and on a quick ⌥Tab for the `focus:` time after it (decision 38).
+        //    for the `list:` time, and on a quick ⌘Tab for the `focus:` time after it (decision 38).
         //    2026-12-12 ← the list was made and the reducer had opened the wheel before the tap went on, so a fast
         //    second Tab became a second hotkey and was dropped
         //    (`git show 6283eff:config/roundel/Sources/App/Switcher.swift`).
-        let optionIsDown = keyTap.turnOn()
-        send(.hotkey(windows: windowsInRecentOrder(), optionIsDown: optionIsDown, mouse: NSEvent.mouseLocation))
-        // A quick ⌥Tab (⌥ already up, or a tap that cannot run) switches at once and never opens the wheel.
+        let holdKeyIsDown = keyTap.turnOn()
+        send(.hotkey(windows: windowsInRecentOrder(), holdKeyIsDown: holdKeyIsDown, mouse: NSEvent.mouseLocation))
+        // A quick ⌘Tab (⌘ already up, or a tap that cannot run) switches at once and never opens the wheel.
         if !state.isOpen { keyTap.turnOff() }
     }
 
-    /// The times of a dropped hotkey, all on Carbon's event clock: pressed, handled (now) and the tap's on time
-    /// (decision 28). The press-to-tap gap alone cannot tell a Tab the tap missed from one heard twice, since Carbon
+    /// The times of a hotkey on an open wheel, all on Carbon's event clock: pressed, handled (now) and the tap's on
+    /// time (decision 28). The press-to-tap gap alone cannot tell a Tab the tap missed from one heard twice, since Carbon
     /// may stamp a queued press on arrival: the press was heard twice only when the tap's `tab` line is next to it
     /// (rows ii and iii; S3 re-check F1, 2026-12-12).
     private static func describe(
@@ -97,10 +97,10 @@ final class Switcher {
     }
 
     /// The windows for a wheel that opens, in recent order (decision 5), timed: it is built while the key tap holds
-    /// the session's keyboard, so its time is logged on every ⌥Tab, the quick ones too (decision 32).
-    private func windowsInRecentOrder() -> [WindowEntry] {
+    /// the session's keyboard, so its time is logged on every ⌘Tab, the quick ones too (decision 32).
+    private func windowsInRecentOrder(within wait: DispatchTimeInterval = AXWindowReader.openingWait) -> [WindowEntry] {
         let started = DispatchTime.now()
-        let windows = focusTracker.order.ordered(catalog.windows())
+        let windows = focusTracker.order.ordered(catalog.windows(within: wait))
         let builtInMs = Self.milliseconds(since: started)
 
         let overBudget = builtInMs > Self.listBuildBudgetMs ? ", OVER the \(Int(Self.listBuildBudgetMs)) ms budget" : ""
@@ -112,9 +112,7 @@ final class Switcher {
     /// Any app quit, hid or came back, or a window W or M acted on changed: an open wheel reads its list again (D47).
     func listChanged() {
         guard state.isOpen else { return }
-        let windows = windowsInRecentOrder()
-        wheelPanel.listRefreshed(windowIDs: windows.compactMap(\.windowID)) // before the redraw's still (decision 45)
-        send(.listRefreshed(windows))
+        send(.listRefreshed(windowsInRecentOrder(within: AXWindowReader.rereadingWait)))
     }
 
     func send(_ event: SwitcherEvent) {
@@ -138,7 +136,7 @@ final class Switcher {
         case .focus(let entry):
             let started = DispatchTime.now()
             windowFocus.focus(entry)
-            // At once, not only when the system's focus event comes (D22, S2 review): a second quick ⌥Tab right after
+            // At once, not only when the system's focus event comes (D22, S2 review): a second quick ⌘Tab right after
             // this one must go back, not focus this window again.
             focusTracker.touched(entry)
             // The key tap is still on, so this step holds the keyboard too (S4 review L5, decision 38).
@@ -147,13 +145,13 @@ final class Switcher {
             guard let wheel = state.openWheel else { return }
             let started = DispatchTime.now()
             let picture = WheelPicture(of: wheel)
-            wheelPanel.show(picture)
+            wheelPanel.show(picture, over: wheel.windows)
             // The key tap is on, so the keyboard waits for this step too, as for the focus step (S5 review LOW-1).
             // A new wheel looks up one icon per app on its page.
             log("show: drawn in \(String(format: "%.1f", Self.milliseconds(since: started))) ms "
                 + "(\(Set(picture.slices.map(\.pid)).count) icons)")
         case .redraw:
-            if let wheel = state.openWheel { wheelPanel.redraw(WheelPicture(of: wheel)) }
+            if let wheel = state.openWheel { wheelPanel.redraw(WheelPicture(of: wheel), over: wheel.windows) }
         case .hide:
             wheelPanel.hide()
             windowActions.wheelClosed()

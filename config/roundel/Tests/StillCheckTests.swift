@@ -2,7 +2,7 @@ import CoreGraphics
 import Testing
 
 // A still that shows nothing (S6, 2026-12-12): every pixel one colour, as ScreenCaptureKit may hand back for a window
-// it cannot see. The centre then shows the app's icon (PreviewRequests: a blank still counts as no picture).
+// it cannot see. Its window then keeps the picture it had, or its app's icon (WindowPictures: a blank still counts as none).
 
 /// How a still lays out its pixels: RGBA, or BGRA as ScreenCaptureKit's stills are (SCScreenshotManager.h).
 private enum PixelLayout {

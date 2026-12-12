@@ -1,9 +1,10 @@
 import AppKit
 import CoreText
 
-// What the wheel's views share for drawing (S5, 2026-12-12): colours written as the look spec writes them, and a line
-// of text placed as SVG places it. Every view of the wheel draws in `draw(_:)` with Core Graphics, y growing upward,
-// so the offscreen renderer (tools/render-wheel) captures exactly what the screen shows.
+// What the wheel's views share for drawing (S5, 2026-12-12): colours written as the look spec writes them, a line of
+// text placed as SVG places it, and a window's still as a card (decision 66). Every view of the wheel draws in
+// `draw(_:)` with Core Graphics, y growing upward, so the offscreen renderer (tools/render-wheel) captures exactly what
+// the screen shows.
 
 extension NSColor {
     /// A colour as CSS writes it: `NSColor(rgb: 0x151b26, alpha: 0.92)` is the prototype's #151b26 at .92 (sRGB).
@@ -40,5 +41,31 @@ func drawText(
     context.textMatrix = .identity
     context.textPosition = CGPoint(x: centreX - width / 2, y: baseline)
     CTLineDraw(line, context)
+    context.restoreGState()
+}
+
+/// Where `still` is drawn in `box`: in its window's own shape, as large as fits, in the box's middle. On whole points,
+/// so the card's edges are sharp.
+func cardRect(for still: CGImage, in box: CGRect) -> CGRect {
+    let size = WheelGeometry.fitted(CGSize(width: still.width, height: still.height), into: box.size)
+    let (width, height) = (size.width.rounded(), size.height.rounded())
+    return CGRect(
+        x: (box.midX - width / 2).rounded(), y: (box.midY - height / 2).rounded(), width: width, height: height
+    )
+}
+
+/// Draws a window's still into `card` with round corners.
+@MainActor
+func drawStill(_ still: CGImage, in card: CGRect, cornerRadius: CGFloat, opacity: CGFloat = 1) {
+    guard let context = NSGraphicsContext.current?.cgContext else { return }
+    // CGPath refuses corners wider than half a side, which a very narrow window's card has.
+    let radius = min(cornerRadius, card.width / 2, card.height / 2)
+
+    context.saveGState()
+    context.addPath(CGPath(roundedRect: card, cornerWidth: radius, cornerHeight: radius, transform: nil))
+    context.clip()
+    context.setAlpha(opacity)
+    context.interpolationQuality = .high
+    context.draw(still, in: card)
     context.restoreGState()
 }

@@ -110,6 +110,9 @@ second_build_is_unchanged() { # second_build_is_unchanged <app>
 echo "Roundel.app (build.sh into $APP)"
 bundle_check "build.sh builds the bundle" bash "$ROUNDEL_DIR/build.sh" "$APP"
 bundle_check "the bundle id is com.mac-dotfiles.roundel" [ "$(plist_value CFBundleIdentifier)" = com.mac-dotfiles.roundel ]
+# A Roundel that was not started as the LaunchAgent of this name ends at once (main.swift, decision 67).
+bundle_check "install.sh's LaunchAgent has the bundle id as its label" \
+    grep -qxF "ROUNDEL_LABEL=$(plist_value CFBundleIdentifier)" "$ROUNDEL_DIR/../../install.sh"
 bundle_check "it is an agent app: no Dock icon, no menu bar (LSUIElement)" [ "$(plist_value LSUIElement)" = true ]
 bundle_check "the program is in the bundle" [ -x "$APP/Contents/MacOS/Roundel" ]
 bundle_check "the signature is valid (codesign --verify)" codesign --verify --strict "$APP"
@@ -205,7 +208,11 @@ bundle_check "--check leaves an outdated bundle as it was" \
     [ "$(cat "$INSTALLED_APP/Contents/Resources/source-hash")" = outdated ]
 bundle_check "a failed build: install-app.sh exits with an error and leaves the installed bundle as it was" \
     failed_build_leaves_the_bundle
-bundle_check "a replace builds a new bundle and puts it in place" install_app
+# What a build stopped at the keychain's password window leaves behind: <app>.new with codesign's half-written file
+# (seen 2026-12-12). Built over, codesign seals that file and then removes it, so the new bundle's seal is broken.
+mkdir -p "$INSTALLED_APP.new/Contents/MacOS"
+cp "$INSTALLED_APP/Contents/MacOS/Roundel" "$INSTALLED_APP.new/Contents/MacOS/Roundel.cstemp"
+bundle_check "a replace after an interrupted build builds a new bundle and puts it in place" install_app
 bundle_check "the new bundle is current: --check says unchanged" answers 0 unchanged "$INSTALLED_APP"
 bundle_check "it is not inside the old one" [ ! -e "$INSTALLED_APP/Roundel.app.new" ]
 bundle_check "the old bundle went into a roundel-replaced temp folder" old_bundle_is_in_a_replaced_folder

@@ -1,8 +1,8 @@
 import CoreGraphics
 
 /// Whether a still shows anything (S6, 2026-12-12). ScreenCaptureKit may hand back a still with nothing in it for a
-/// window it cannot see: one on another desktop, or of a hidden app (UNCONFIRMED which, if any; the live gate says).
-/// The centre then shows the app's icon, as for a failed still (PreviewRequests).
+/// window it cannot see: one of a hidden app (UNCONFIRMED; a window on another desktop has its picture, measured
+/// 2026-12-12). Its window then keeps its last picture, as for a failed still (WindowPictures).
 enum StillCheck {
     /// The colour in a pixel word drawn as `layout` below: everything but its alpha byte.
     private static let colourBits: UInt32 = 0x00FF_FFFF
@@ -11,7 +11,7 @@ enum StillCheck {
 
     /// True when every pixel has the same colour, its alpha left out: all clear, all black, any one colour, or the
     /// window's shape in black with its round corners clear. Every pixel is read (a still is the centre slot's size,
-    /// about 250 × 160 pixels), so one line of text on a dark window counts as a picture.
+    /// at most 312 × 196 pixels), so one line of text on a dark window counts as a picture.
     ///
     /// 2026-12-12 (S6 review): the alpha is left out, and the colours are premultiplied, so a clear pixel and a black
     /// one are the same colour, as are a black shape's soft edges. Comparing only the opaque pixels, as the review

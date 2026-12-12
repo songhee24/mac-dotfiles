@@ -5,7 +5,7 @@ import ApplicationServices
 enum Permission {
     /// The key tap (S3); reading and focusing windows (S4).
     case accessibility
-    /// The window pictures in the wheel's centre (S6).
+    /// The window pictures on the wheel (S6, decision 66).
     case screenRecording
 
     /// Whether macOS grants it now. Neither check asks for it or shows anything.
@@ -33,10 +33,11 @@ enum Permission {
 /// the pane of the first one missing, Accessibility first (without it there is no wheel at all).
 ///
 /// 2026-12-12 (S6, as its brief asks): the item shows while Screen Recording is missing too, and names what is missing;
-/// the wheel works without it (decision 10: the centre shows the app's icon). Screen Recording is only ever checked
-/// (CGPreflightScreenCaptureAccess), never asked for. No notification tells of a change to it, and macOS asks to quit
-/// and reopen an app after granting it (UNCONFIRMED on macOS 27), so launch and a click are its checks, besides the
-/// Accessibility list's and, since the S6 review (LOW-1), each wheel's own as it opens.
+/// the wheel works without it (decision 10: it shows the apps' icons). Screen Recording is asked for only by a
+/// click on the item (decision 65), else only checked (CGPreflightScreenCaptureAccess). No notification tells of a
+/// change to it, and macOS asks to quit and reopen an app after granting it (UNCONFIRMED on macOS 27), so launch and a
+/// click are its checks, besides the Accessibility list's and, since the S6 review (LOW-1), each wheel's own as it
+/// opens.
 /// ← S3 review L4: the item counted Accessibility only and Screen Recording was only logged at launch, so that a
 /// declined Screen Recording would not keep an item in the menu bar for good:
 /// `git show 790da7b:config/roundel/Sources/App/Permissions.swift`.
@@ -44,6 +45,11 @@ enum Permission {
 /// `git show 6283eff:config/roundel/Sources/App/Permissions.swift`.
 @MainActor
 final class Permissions: NSObject {
+    /// Accessibility was checked: it may have been granted or taken away, and ⌘Tab then changes hands (decision 58).
+    /// Every check says so, not only one that finds a change: a press may have found the change first
+    /// (HotkeyTrigger.pressed), and the claim does nothing when all is in place.
+    var onAccessibilityCheck: @MainActor () -> Void = {}
+
     private var accessibilityIsGranted = false
     private var screenRecordingIsGranted = false
     private var statusItem: NSStatusItem?
@@ -57,8 +63,7 @@ final class Permissions: NSObject {
     // UNCONFIRMED on macOS 27, where this pane is titled "Device Control and Data Access"; the live check opens it.
     private static let accessibilityPane =
         URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!
-    // UNCONFIRMED on macOS 27, as the pane above (S6, 2026-12-12); the live check opens it. Roundel never asks for
-    // Screen Recording, so it may not be in the pane's list yet: then "+" adds ~/Applications/Roundel.app.
+    // It opens on macOS 27 (2026-12-12).
     private static let screenRecordingPane =
         URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!
 
@@ -75,10 +80,10 @@ final class Permissions: NSObject {
         screenRecordingIsGranted = Permission.screenRecording.isGranted
         // 2026-12-12 (S4): this line is also the one-time note that, without Screen Recording, a window on another
         // desktop is listed under its app's name (macOS gives no window names then; WindowRules). S6: and that the
-        // centre shows the app's icon instead of the window's picture.
+        // wheel shows the apps' icons instead of the windows' pictures.
         log("permissions: Accessibility \(accessibilityIsGranted ? "granted" : "missing"), Screen Recording "
             + (screenRecordingIsGranted ? "granted"
-                : "not granted (the wheel works without it: the centre shows the app's icon, and windows on another "
+                : "not granted (the wheel works without it: it shows the apps' icons, and windows on another "
                 + "desktop show their app's name)"))
 
         accessibilityListObserver = DistributedNotificationCenter.default().addObserver(
@@ -101,10 +106,11 @@ final class Permissions: NSObject {
 
     private func check() {
         update(accessibility: Permission.accessibility.isGranted, screenRecording: Permission.screenRecording.isGranted)
+        onAccessibilityCheck()
     }
 
-    /// Screen Recording as a wheel found it on opening (S6 review LOW-1, 2026-12-12; WindowPreview): its own check,
-    /// so a grant (with "Later", Roundel not restarted) takes the item away at the next ⌥Tab, and a revoke brings it
+    /// Screen Recording as a wheel found it on opening (S6 review LOW-1, 2026-12-12; WindowPreviews): its own check,
+    /// so a grant (with "Later", Roundel not restarted) takes the item away at the next ⌘Tab, and a revoke brings it
     /// back. ← Only launch, the Accessibility list's changes and a click checked it, so the item stayed after a grant.
     func screenRecordingChecked(isGranted: Bool) {
         update(accessibility: accessibilityIsGranted, screenRecording: isGranted)
@@ -159,6 +165,24 @@ final class Permissions: NSObject {
         guard let first = missing.first else { return }
 
         log("permissions: opening the \(first.name) pane")
+        if first == .screenRecording { askForScreenRecording() }
         NSWorkspace.shared.open(first == .accessibility ? Self.accessibilityPane : Self.screenRecordingPane)
     }
+
+    /// macOS puts an app in this pane's list only once it has asked; then a switch is all that is left to turn on
+    /// (decision 65; ← never asked for, so Roundel had to be added with "+").
+    ///
+    /// A second Roundel that does only this (main.swift) asks, not this one (decision 67): a process that has asked gets
+    /// that first answer again until it ends, so this one would not see the grant, and the call may last as long as
+    /// macOS's dialog is open.
+    private func askForScreenRecording() {
+        guard let roundel = Bundle.main.executableURL else { return }
+        do {
+            try Process.run(roundel, arguments: [Self.askForScreenRecordingArgument])
+        } catch {
+            log("permissions: could not ask macOS for Screen Recording (\(error.localizedDescription))")
+        }
+    }
+
+    nonisolated static let askForScreenRecordingArgument = "--ask-for-screen-recording"
 }

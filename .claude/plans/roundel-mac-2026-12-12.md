@@ -2,9 +2,10 @@
 
 # Roundel for Mac: Alt+Tab as a wheel (2026-12-12)
 
-**Finish line:** after `bash install.sh`, holding ⌥ and pressing Tab opens the A2 wheel with one slice per window
+**Finish line:** after `bash install.sh`, holding ⌘ and pressing Tab opens the A2 wheel with one slice per window
 (two Chrome windows = two slices; windows from BOTH desktops), recent first. Tab / ⇧Tab / mouse / 1–9 / click pick,
-releasing ⌥ switches, Esc cancels. W M Q H F act on the chosen window as in AltTab. AltTab still works on ⌘Tab. Roundel
+releasing ⌘ switches, Esc cancels. W M Q H F act on the chosen window as in AltTab. macOS's own ⌘Tab switcher stays
+hidden while Roundel runs (← 2026-12-12 afternoon: ⌥Tab, with AltTab on ⌘Tab; decision 58). Roundel
 sits at 0.0 % CPU when idle (`ps -o %cpu=` after 60 s). `bash config/roundel/test.sh` exits 0. Each slice has had a
 separate review (← 2026-12-12: said "Fable review"; reviewers are Opus agents since D26). `restore.sh` removes it.
 
@@ -36,7 +37,8 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
    one `Settings.swift`.
 9. Mouse as in the prototype: direction from the wheel's centre picks, 46 pt dead zone, the mouse picks only after it has
    moved since the wheel opened; a click commits.
-10. Preview = one fresh still of the chosen window (ScreenCaptureKit) when the slice is chosen; the last picture stays
+10. (Since decision 66: a still of every window, taken as the wheel opens.)
+    Preview = one fresh still of the chosen window (ScreenCaptureKit) when the slice is chosen; the last picture stays
     until the new one arrives, late answers dropped, no video stream. No Screen Recording or minimized → the app icon.
 11. Identity: bundle id `com.mac-dotfiles.roundel`, `~/Applications/Roundel.app`, LaunchAgent label the same. Signed with
     a keychain identity "Roundel Local Signing" when it exists, else ad-hoc; rebuilt only when the sources changed (hash in
@@ -273,7 +275,7 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
       test build does.
     - The Switcher class is 139 of the about 150 lines a type may have, so S7 puts the window actions in a new type
       (the S7 brief says how).
-42. (S6, 2026-12-12) The centre's picture as built:
+42. (S6, 2026-12-12) The centre's picture as built (replaced by decision 66: every window has its still now):
     - Core `PreviewRequests` (pure values) decides which still to take and what the centre shows meanwhile. App
       `WindowPreview` takes the stills with ScreenCaptureKit, and `CentreView` draws the slot. `WheelPanel` tells the
       preview when a wheel opens, what its centre shows (on show and on every redraw) and when it closes. The
@@ -325,11 +327,11 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     - A click checks both again and opens the pane of the first one missing, Accessibility first.
     - Screen Recording is only checked with `CGPreflightScreenCaptureAccess`: at launch, on the Accessibility
       notification, on a click, and when a wheel opens. Since decision 45 the wheel's check reaches the item too. It
-      is never asked for: nothing calls `CGRequestScreenCaptureAccess`.
+      is never asked for: nothing calls `CGRequestScreenCaptureAccess`. (Since decision 65 a click on the item asks.)
     - The launch line says that without it the centre shows the app's icon.
     - UNCONFIRMED on macOS 27:
       - the pane URL `x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture`;
-      - whether Roundel is in that list without having asked (if not: "+" and `~/Applications/Roundel.app`);
+      - whether Roundel is in that list without having asked (it is not: decision 65);
       - whether a grant works without restarting Roundel (macOS used to ask to quit and reopen the app).
 44. (S6, 2026-12-12) Look choices, UNCONFIRMED until his live look check (render `native-wheel-s6.png`):
     - The card: the still keeps its window's shape. It is fitted into the prototype's 124 × 78 slot and centred, at
@@ -581,6 +583,204 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
       - UNCONFIRMED on 27: the assistant's pages after the override.
     - LOW-3: restore.sh says when `tccutil reset` did not clear Roundel's permissions ("remove Roundel with − in both
       lists"), and the README says the same.
+58. (2026-12-12 ~14:00, Akara at the first live test: "can you change shorcut to command + tab and hide built in tab
+    siwtcher ? as altTab app did ?") The wheel opens on ⌘Tab, and macOS's own switcher is off while Roundel can open the
+    wheel. Every line above and below that says ⌥ as the held key, or "⌘Tab still opens AltTab", is from before this.
+    - macOS's own ⌘Tab and ⌘⇧Tab are its system hotkeys 1 and 2. `SLSSetSymbolicHotKeyEnabled` turns them off and on
+      (measured on 27.0.1: status 0, and they stay off after the process that did it has ended).
+    - ⌘Tab is never dead: macOS's switcher goes on again when Accessibility is missing, and on SIGTERM (`launchctl
+      bootout`: install.sh, restore.sh). After a crash launchd starts Roundel again, and it claims ⌘Tab.
+    - One place names the held key (`HoldKey`).
+    - Roundel's ⌘Tab is a shared hotkey, as AltTab's is (read in its source, `KeyboardEvents.swift`). macOS refuses an
+      exclusive one (-9878), also while its own switcher is off (measured twice, by the review and by the session). So
+      with AltTab running both would open: install.sh no longer starts AltTab, and its start at login must go off.
+      (← the first build asked for an exclusive one, after a probe on an unused key, where macOS allows it: it would
+      never have opened the wheel. The review found it before any install.)
+    - Reversible: the three values in `HoldKey.swift`, `claimCommandTab` without the system-hotkey calls, AltTab back in
+      install.sh's loop.
+59. (2026-12-12 ~14:30, found while checking what else ⌘ changes) Two fixes that the held ⌘ needs:
+    - The key tap moved from the session point to the HID point, where the keyboard's events enter macOS. A read of
+      macOS's system hotkeys on his Mac shows ⌘Esc (73 and 260), ⌘Space (64, Spotlight) and ⌘M (233) on, and Esc,
+      Space and M are keys of the wheel. AltTab's source and its report #5585 say a session tap hears ⌘Esc only after
+      the Game Overlay took it, and a HID tap hears it first. For Space and M the order at the session point is
+      UNCONFIRMED; at the HID point it no longer matters.
+    - A ⌘Tab that Carbon reports on an open wheel counts as Tab. The first live run settled decision 28's table on row
+      (i): 26 Tabs gave 26 `tab` lines and no `hotkey: dropped`. Row (iii) is the password field: macOS hides key
+      presses from every tap there, but not the change of ⌘ (AltTab's source), so Tab comes by the hotkey, and the
+      release by the tap. Known limit, in the README: Esc, digits and the letter keys do nothing to the wheel there.
+60. (2026-12-12 ~14:35, found when an install waited at the keychain's password window and was stopped) install-app.sh
+    moves an `<app>.new` left by a stopped build into a `roundel-interrupted` temp folder before it builds. The left-over
+    holds codesign's half-written `Roundel.cstemp`; built over, codesign exits 0 but seals that file and then removes it,
+    so `codesign --verify --strict` fails and every later install builds again. test.sh checks it (red without the fix).
+61. (2026-12-12 ~15:00, the review of decisions 58–60: a separate Opus review, "fix first": 2 HIGH, 3 MEDIUM, 4 LOW)
+    - HIGH-1: the shared hotkey (decision 58, its fourth point).
+    - HIGH-2: an app that has ended is heard from `NSWorkspace.runningApplications` (KVO). macOS sends no
+      `didTerminateApplicationNotification` for agent apps, and AltTab, which turns macOS's switcher on again as it
+      quits, is one.
+    - MEDIUM-1: ⌘ is read from `.hidSystemState`, the keyboard itself, as the tap hears it. `.combinedSessionState` also
+      counts a ⌘ held over remote control (a Chrome Remote Desktop host runs on this Mac), whose release the tap never
+      hears. A remote ⌘Tab is now a quick switch to the previous window (UNCONFIRMED live).
+    - MEDIUM-2, a choice: ⌘⇧Tab with no open wheel does nothing. macOS's own is off with ⌘Tab, and AltTab's ⇧ also works
+      only while it is open. A second hotkey that opens the wheel one step back would change that. README says it.
+    - MEDIUM-3, a known limit: in a password field Q and W reach the app in front. README says it. AltTab registers
+      hotkeys for its keys while it is open; Roundel can do the same if he meets this.
+    - LOW: every normal quit gives ⌘Tab back, not only SIGTERM (which is now a normal quit); a press that finds
+      Accessibility gone gives it back too; words that were no longer true; `CommandTabOwner` is gone, since with a shared
+      hotkey it said one `&&`; `HoldKey` moved from Core to App, the only place that uses it, so it needs no copied
+      number and no test.
+    - Checked with the real HotkeyTrigger and KeyTap in a small test program on his Mac (Accessibility came from the
+      terminal; no key was pressed): the hotkey registers (status 0) and macOS lets a normal program have a tap at the
+      HID point; macOS's switcher goes off at the start, off again after an agent app turned it on and quit (a stand-in
+      for AltTab), and on at SIGTERM (exit 0); after a hard kill it stays off until the next start, which claims it.
+    - Re-check of fb9a581 (the same reviewer): APPROVE, all closed, 4 LOW. Three are texts (README, this plan's S9,
+      install.sh). The fourth: every check of Accessibility now claims ⌘Tab again (`onAccessibilityCheck`), not only one
+      that finds a change, since a press may have found the change first and given ⌘Tab back.
+62. (2026-12-12 ~16:50, Akara at the first live ⌘Tab: "it doesnt switch to google window") A window on another desktop is
+    raised through AX too. Decision 34 had the SkyLight pair alone for it, as AX lists no such window. Measured with
+    Roundel's own code between his two desktops, from a checked start, in random order:
+    | way | its desktop came on screen |
+    |---|---|
+    | the SkyLight pair alone (as it was) | 0 of 5 |
+    | the pair, then the AX raise | 6 of 6, after about 0.4 s |
+    | `activate()` alone | 6 of 6, but it cannot name a window |
+    | the pair, then `activate()` | 1 of 6 |
+    | the new code | 12 of 12, both ways |
+    - The element for the raise is the one the app gave while the window was on screen. For a window Roundel has not seen
+      there yet, the app's elements are tried by their numbers (a tenth private call, `_AXUIElementCreateWithRemoteToken`;
+      the layout yabai uses, MIT). His windows have the numbers 42 to 59, found within 25 ms; after 100 ms
+      no further number is tried.
+      With no element at all, the app is activated instead.
+    - W, M and F now work on a window on another desktop as well: decision 46's difference from AltTab is gone.
+    - No unit test can reach this (it needs real windows on two desktops), so the S9 live list has it.
+63. (2026-12-12 ~17:00, Akara: the wheel does not show at once) The wheel no longer waits for a slow app. It asked the apps
+    one after another, so each busy one added its time: 245 to 620 ms for the list in one run during a build, against 20
+    to 25 ms on a quiet Mac. This is the case decision 32 left open.
+    - Every app is asked at the same moment (`AXWindowReader`), and the wheel waits 30 ms at most. A late app is listed by
+      what it said of its windows before (Core's `AppAnswers`, kept by window, as an app names only the windows of the
+      desktop on screen). A window on screen that its late app never told of is listed under the app's name: left out, it
+      would be the window in use, and a quick ⌘Tab would go to the wrong one (Chrome did this in the live trials).
+    - Measured with a test app that always answers late: 110 ms per list (436 the first time) became 44 to 55 ms. 300 lists
+      without a pause: 11 ms on average, always the same 6 windows.
+    - The first list is read as Roundel starts, so the first ⌘Tab after a login no longer waits for every app's first
+      answer.
+    - Each ⌘Tab logs the whole wait: `hotkey: answered N ms after the press (heard after M ms)`.
+    - The AX part of WindowCatalog became a file of its own, as it was rewritten.
+    - Known limits, each for one wheel, while its app is late: the title may be an old one; a window minimized since the
+      app last answered is missing (off screen alone does not say minimized: an inactive tab and a window closed to the
+      menu bar look the same); a popup or a palette the app never told of can be a slice.
+64. (2026-12-12 ~17:20, Akara: right after a switch the wheel comes only on the second press) The key tap lets macOS hear
+    the release of every key it saw go down.
+    - The cause: the Tab that opens the wheel goes down before the tap is on, and the tap then swallowed its release. So
+      macOS counted Tab as held, and the next ⌘Tab was a repeat, which is no hotkey. Its release passed, as the tap was
+      off, and the press after it worked. Read live: `CGEventSource.keyState` said Tab was down 84 s after the wheel
+      had closed.
+    - The rule asks macOS itself (`keyState` in KeyTap.handle), so there is no list of pressed keys to keep right over an
+      auto-repeat, a tap timeout or a wheel that closes with a key held. Keys pressed on the open wheel stay its own.
+    - It is older than ⌘Tab: ⌥Tab had it too. No unit test can reach it, so the S9 live list has it.
+65. (2026-12-12 ~17:25) A click on the menu-bar triangle asks macOS for Screen Recording (`CGRequestScreenCaptureAccess`),
+    then opens the pane. Decision 43 had it never asked for, but macOS lists an app there only once it has asked: Akara
+    opened the pane five times, and there was no Roundel to turn on.
+66. (2026-12-12 ~17:45, Akara: "А можно внутри каждого wheel показывать скриншот открытого окна ? или live не видео но
+    хотя бы понимать что открыто") Every slice shows a still of its window. He chose look 1 of three
+    (`config/roundel/prototype/slice-pictures.html`): small pictures, the wheel as big as before. This amends decision 10
+    (a still of the chosen window) and replaces decision 42's rules.
+    - The card has the window's own shape, fitted into 98 × 62 pt with up to 8 slices on the ring and into 74 × 46 pt with 9
+      to 12; the chosen one is a tenth larger. The app's icon is over its lower edge and the number on its corner. A card
+      has no "n/m" badge: the pictures tell an app's windows apart. A slice without a picture looks as before, and so does
+      the whole wheel without Screen Recording (its render is the same, byte for byte).
+    - Core's `WindowPictures` (← `PreviewRequests`): a wheel that opens takes one still of every window on its list, all at
+      once, the second page's too. The last pictures stay in memory, so the next wheel shows them at once, and each new
+      still replaces its own in place. An older still never replaces a newer one; a blank or failed one changes nothing;
+      a minimized window keeps the picture it had. The next wheel after a window is gone lets its picture go (an app may
+      keep a closed one, hidden), and all of them when Screen Recording was taken away. The wheel's views keep the still
+      they drew last; nothing is ever written to disk.
+    - The centre shows the same still, larger. A window without one shows its app's icon there at once (← decision 42: the
+      last window's picture stayed, under the new window's name).
+    - Measured with a test tool that has the permission, on 7 windows and a busy Mac: 130 to 250 ms for all stills at once,
+      230 to 310 ms one after the other, and about 45 ms before them for ScreenCaptureKit's window list. A window on another
+      desktop has its picture, which settles that open point of decision 42.
+    - The permission check takes 5 to 19 ms. It was made before the wheel's first frame; it is made after it now, off the
+      main thread.
+    - Decision 45's deadline is gone with the queue it protected: a still that never comes back leaves its window the picture
+      it had, and the next wheel asks again.
+    - UNCONFIRMED until Screen Recording is granted: the times in Roundel itself, macOS's capture indicator or a periodic
+      "continue to allow" prompt, and whether a switch gets slower while the stills are taken.
+67. (2026-12-12 ~18:00, the review of decisions 62 to 65: a separate Opus review, "fix first": 1 HIGH, 3 MEDIUM, 7 LOW)
+    - HIGH-1: M on a window whose app then answers late took the window out of the open wheel, and the next key acted on
+      another one. An open wheel that reads its list again waits up to 250 ms for the apps now (`rereadingWait`); a wheel
+      that opens still waits 30 ms.
+    - MEDIUM-2: the same for a wheel that opens is a known limit (decision 63): ⌘M on the window in use, then a quick ⌘Tab
+      while its app is late, goes one window too far.
+    - MEDIUM-3: the rule without a test has one (`anAnswerToAnOlderReadIsUsedButLeavesTheAppLate`).
+    - MEDIUM-4 and LOW-9: a process that has asked for Screen Recording gets that first answer again until it ends (the
+      review read this in SkyLight), and the call may last as long as macOS's dialog is open. So the click starts a second
+      Roundel that only asks (`--ask-for-screen-recording`) and ends. The running one sees the grant at its next ⌘Tab, also
+      after "Later".
+    - After "Quit & Reopen" both launchd (KeepAlive) and macOS start Roundel, and two would open two wheels on each ⌘Tab.
+      Only the one its LaunchAgent started stays (its `XPC_SERVICE_NAME` is the label; macOS's own start has
+      `application.com…`, checked with a test app). Any other one ends at once.
+    - LOW, accepted: with an app already in front and no element found for its window on the other desktop, the switch does
+      nothing; holding Space for half a second after it chose a window may open Spotlight (older; S9's live list).
+    - ⏳ His OK: `Tests/WindowRulesTests.swift` has passed 400 lines too; a split is its own step.
+68. (2026-12-12 ~18:40, Akara: "sometimes it have oictures or not when open wheel fast") A wheel that opens right after a
+    switch to another desktop has all its windows, and each its picture.
+    - The cause, measured on 37 switches: macOS slides from one desktop to the other from about 0.13 to 0.4 s after the
+      switch. All that time the window server has the windows of both desktops on screen, while each app still tells AX of
+      the old desktop's only. "On screen, and AX does not list it" meant an overlay, so the coming desktop's windows fell
+      off the list, and Roundel threw their pictures away. The next wheel then started with icons.
+    - A window on screen that is not on the desktop in use is on another desktop now (`merge`'s `isOnTheDesktopInUse`).
+      The desktop in use is `SLSCopyManagedDisplaySpaces`'s "Current Space", which stays the old one until the slide ends.
+      The window lookup's own "current desktops" option counts both during a slide, so it cannot tell them apart.
+    - A slide may end while the apps answer, so a desktop counts as in use only when it was before and after that.
+    - Checked with a tool that switches desktops as Roundel does and reads the list for 0.8 s each time: 56 of 165 lists
+      lacked windows before, 0 of 128 after. The two new lookups take 0.1 and 0.03 ms; a list takes as long as before.
+    - A picture is let go when ScreenCaptureKit's list of open windows lacks its window (← when the wheel's list did).
+    - Roundel takes the first pictures as it starts, so the first wheel after a login or an install has those of the
+      windows open by then. A window opened later gets its picture a moment after that wheel opens.
+69. (2026-12-12 ~18:43, Akara: "also can you make wheel bigger but not like the 3A bigger wheel with bigger pictures
+    little less than 3") The wheel is 620 pt wide (← 500; look 3 was 660), the ring from 126 to 300 pt. It is look 4 of
+    `config/roundel/prototype/slice-pictures.html`. The pictures are fitted into 128 × 80 pt with up to 8 slices and into
+    94 × 58 pt with 9 to 12 (← 98 × 62 and 74 × 46), the centre's into 156 × 98 pt (← 124 × 78). Icons and texts grew too.
+    - The sizes are the largest at which the chosen picture, its icon and its number touch no neighbour and not the
+      centre, for every number of windows. The picture stays inside the ring's edge too; the number does not for the last
+      of 5 to 8 windows (decision 71). On the smaller wheel the centre cut the number of the third of six windows by 4 pt.
+      Tests hold the picture against all three, the number against the centre, and the sizes themselves.
+    - The wheel is drawn faster than before, although it is bigger. The first frame with 6 windows takes 5.4 ms (← 10), with
+      12 windows 6.4 ms (← 13), on a busy Mac. Blurring a shadow for every icon at every opening took all that time (the
+      review of decision 66 found it); one shadow is blurred once now. On a Retina screen the pixels differ by 10 of 255 at
+      most at a resting icon and by 16 at the chosen one; on a 1x screen by up to 40, on white. By eye they look the same.
+    - The centre keeps S6's card on purpose, not the mockup's: round corners of 8 pt, .95 opaque, the app's icon in its
+      corner.
+70. (2026-12-12 ~19:15, the review of decisions 66 and 67: a separate Opus review, "merge-ready": 1 MEDIUM, 7 LOW)
+    - MEDIUM-1, the icon's shadow, is in decision 69.
+    - LOW-1, 2: a still that comes back after Screen Recording was taken away is not kept, and a test holds that a wheel
+      never takes a window twice after its stills came back.
+    - LOW-7: `test.sh` checks that the LaunchAgent's label in `install.sh` is the bundle id; a Roundel started under any
+      other name ends at once (decision 67).
+    - LOW-5: a still that never comes back leaves its wheel without the `preview: N stills` line, and that is the sign.
+    - LOW-4, accepted: after M, an app that answers later than 250 ms still loses its slice until the list is read again,
+      and one app that hangs holds the wheel's keys for 250 ms at each action key.
+71. (2026-12-12 ~20:30, the review of decisions 68 to 70: a separate Opus review, "merge-ready": 1 MEDIUM, 5 LOW)
+    - MEDIUM-1: 8 mistakes the review made on purpose in the new rules passed every test. 13 were tried again on copies
+      after this round, and each fails a test. "On the desktop in use before and after, unknown counts as yes" was a
+      closure in the catalog, where no test reaches; it is `WindowRules.isOnTheDesktopInUse` in Core now.
+    - LOW-1: an answer of the two desktop lookups that cannot be read (macOS gives it in another shape one day) counts as
+      unknown. It counted as "on no desktop", so every window on another desktop would have left the wheel.
+    - LOW-2: decision 69 said the number never passes the ring's edge. It does by 1 to 3 pt, for the last of 5 to 8
+      windows. He approved that look at 19:39, so it stays, and the texts are right now.
+    - LOW-3, 4, 5: the README says only that the pictures stay in memory and never reach the disk; two numbers from the
+      smaller wheel are gone; decision 68 names the windows the first wheel has pictures of.
+    - Accepted: a list read just as a slide ends may show an app's overlay as a slice, for that one wheel.
+    - Still UNCONFIRMED, in the S10 list: full-screen windows and Split View, and what macOS shows at login now that
+      Roundel takes stills as it starts.
+72. (2026-12-12 ~20:25, found when the gate waited at a password window behind his lock screen, as at 04:17) Every signed
+    build asks for his login password until he clicks "Always Allow" in that window once. He answered 50 of them on
+    2026-12-12 up to 20:15, each with "Allow", which holds for one signature. The builds of 03:50 and 04:04 asked too;
+    decisions 36 and 37 took them for builds without a window, as he answered after 33 and 3 seconds. macOS's log tells
+    the two buttons apart: `process == "securityd" AND category == "kcacl"` says "user approved 'allow'" or "user approved
+    'always allow'". UNCONFIRMED until he clicks it once: that "Always Allow" ends the windows on this Mac. The README
+    names the button. A session signs only while his screen is open; behind a locked one it runs the gate as decision 37
+    has it.
 
 ## Slices (one PR each, in order; briefs in `.claude/plans/roundel/`)
 - S1 core-wheel: slice geometry + paging + the test harness — gate `bash config/roundel/test.sh`
@@ -692,7 +892,7 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
   - With Screen Recording: the chosen window's real picture shows in the centre, with
     `preview: window <id>, a still in X ms` lines.
   - Without it: the app's icon, and the menu-bar item naming Screen Recording. Its click opens the Screen Recording
-    pane, with Roundel in the list or added with "+" (decision 43).
+    pane, with Roundel in the list (decision 65).
   - Cycling fast twice keeps the old picture between the answers, and the last one wins, with no flicker. The name
     and title change first (decision 44).
   - (coordinator) macOS's screen-recording indicator, or a periodic "continue to allow" prompt, is written down.
@@ -800,6 +1000,58 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     `bash restore.sh` itself also uninstalls OmniWM, AltTab and Stats with their data (brew --zap), so it is no
     test run for Roundel. After it: no agent, Roundel in neither list, and the app, the log and the certificate still
     there; `bash install.sh` brings it back.
+- S9 cmd-tab: the wheel on ⌘Tab, macOS's own switcher hidden (decisions 58, 59) — gate + build + live key check.
+  On `feat/roundel-cmd-tab` (2026-12-12). The live gate, each line with its log lines:
+  - The start lines: `hotkey ⌘Tab: registered`, `macOS's own ⌘Tab switcher: turned off`, and `key tap: made` (macOS
+    lets Roundel have a tap at the HID point).
+  - ⌘Tab opens the wheel, and macOS's own switcher never shows.
+  - On the open wheel: Esc closes it and no Game Overlay shows; Space switches and no Spotlight shows; M minimizes the
+    chosen window.
+  - In a password field: each ⌘Tab gives a `hotkey: on an open wheel, so it is a Tab` line and steps once, and letting
+    go of ⌘ switches. Q and W go to the app in front (a throwaway window only).
+  - After `launchctl bootout` macOS's own switcher answers ⌘Tab again; after `bash install.sh` the wheel does.
+  - Twenty quick ⌘Tabs: each switches, and no wheel stays open (decision 61, MEDIUM-1).
+  - AltTab opened beside Roundel and quit again: the log says `macOS's own ⌘Tab switcher: turned off`, and ⌘Tab opens
+    the wheel (decision 61, HIGH-2).
+  - Accessibility off and on in System Settings: macOS's own switcher answers, then the wheel again.
+  - After the next login, with AltTab's Start at login off: the start lines again, and ⌘Tab opens the wheel. (It is
+    UNCONFIRMED whether the Dock turns its own ⌘Tab on again as it starts. This can be checked after the merge.)
+  - Both permissions hold after this rebuild (decision 17's open point).
+    ✅ Both held over the rebuild of 2026-12-12, 19:19.
+  - A window on the other desktop: its desktop comes on screen (decision 62). ✅ 2026-12-12, 17:17 to 19:39: all 52 of his
+    switches, each one confirmed in macOS's own log, 376 to 480 ms after the release. The check: `log show --info
+    --predicate 'process == "WindowServer" AND category == "packages"'` has "perform space switch for window <its id in hex>" and
+    "current space changed <old> -> <new>". Two windows of one app, one on each desktop: each can be chosen.
+  - `hotkey: answered N ms after the press` stays under about 100 ms, also while the Mac builds something (decision 63).
+    Eight presses on 2026-12-12, 17:17 to 17:19: 30 to 75 ms. With pictures and the bigger wheel, nine at 19:39: 31 to
+    67 ms, and 123 ms for the first one after Roundel started.
+  - ⌘Tab again right after a switch: the first press opens the wheel (decision 64).
+    15 presses on 2026-12-12, 17:47 to 17:53, several within a second of a switch: each opened the wheel, in 21 to 61 ms.
+  - A click on the menu-bar triangle puts Roundel in the Screen & System Audio Recording list (decision 65). ⌘Tab works
+    while macOS's dialog is open. Turned on there, with "Later" or with "Quit & Reopen": the triangle goes at the next
+    ⌘Tab, and `pgrep -lf Roundel.app/Contents/MacOS` prints one line (decision 67).
+  - M on a Terminal window while Terminal builds something: its slice stays, and M again brings the window back
+    (decision 67).
+  - Space held for a second after it chose a window: whether Spotlight opens (decision 67).
+- S10 pictures: a still of its window in every slice (decision 66) — gate + build + live check with Screen Recording.
+  On `feat/roundel-cmd-tab` (2026-12-12). S6's live gate is in it: the centre shows the same stills. The live gate:
+  - Each slice shows its window's picture. The next wheel has them all at once, and the new ones come in with no flicker.
+    ✅ 2026-12-12 19:39, nine wheels of six windows. His words: "yes seems now all good", to "Is the size right?" and
+    "Does every slice have its picture?" (decisions 68 and 69). The log agrees for the eight after the first: each had a
+    still of every window from the wheel before. The first one's came from Roundel's start, whose `preview:` line names
+    no windows, so there only his eyes saw them.
+  - `preview: N stills in X ms` on every wheel, and a `no picture (…)` line for each window without one. Written down: a
+    window on Desktop 2, a minimized one, a hidden app's, Ghostty's see-through one.
+  - `hotkey: answered N ms` and `focus: done in X ms` stay as they were before the pictures, also on quick ⌘Tabs.
+    ✅ 2026-12-12 19:39, nine wheels: answered in 31 to 67 ms (17:17 to 17:19, before the pictures: 30 to 75), focus done
+    in 13 to 62 ms (17:47 to 17:53: 10 to 82). The first press after Roundel started took 123 ms and its focus 182 ms.
+  - macOS's screen-recording indicator, or a periodic "continue to allow" prompt, is written down; at login too, where
+    Roundel takes its first stills (decision 68).
+  - ⌘Tab over a full-screen window and in Split View: each window has one slice, and nothing else has one (decision 71).
+  - `ps -o %cpu=` shows 0.0 after 60 s idle. ✅ 2026-12-12: 0.0, no CPU time at all in 20 s, 10 MB of memory.
+  - Without the permission: the icons, and the triangle in the menu bar.
+  - ⌘Tab again within half a second of a switch to the other desktop: the wheel has every window, with its picture
+    (decision 68). The first wheel after Roundel starts has the pictures too.
 
 ## Risks
 - Focusing a window on the other desktop needs private SkyLight calls; S4 proves it live (fallback: activate the app and

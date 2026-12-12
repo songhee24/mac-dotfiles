@@ -34,8 +34,8 @@ extension WindowEntry {
 extension SwitcherEvent {
     var logText: String {
         switch self {
-        case .hotkey(let windows, let optionIsDown, _):
-            return "hotkey (⌥ \(optionIsDown ? "held" : "already up"), \(windows.count) windows)"
+        case .hotkey(let windows, let holdKeyIsDown, _):
+            return "hotkey (\(HoldKey.symbol) \(holdKeyIsDown ? "held" : "already up"), \(windows.count) windows)"
         case .tab: return "tab"
         case .shiftTab: return "shift-tab"
         case .arrow(let arrow): return "arrow \(arrow)"
@@ -43,7 +43,7 @@ extension SwitcherEvent {
         case .mouseAt(let point, _): return "mouse at (\(Int(point.x)), \(Int(point.y)))"
         case .click: return "click"
         case .space: return "space"
-        case .optionReleased: return "⌥ released"
+        case .holdKeyReleased: return "\(HoldKey.symbol) released"
         case .escape: return "escape"
         case .actionKey(let action): return "action key \(action)"
         case .listRefreshed(let windows): return "list refreshed (\(windows.count) windows)"

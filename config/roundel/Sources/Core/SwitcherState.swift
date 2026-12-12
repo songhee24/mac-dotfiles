@@ -16,9 +16,9 @@ import CoreGraphics
 
 /// What happened, as the app saw it.
 enum SwitcherEvent: Equatable {
-    /// ⌥Tab. `windows` is the list in recent order, `optionIsDown` whether ⌥ is still held at this moment,
+    /// ⌘Tab. `windows` is the list in recent order, `holdKeyIsDown` whether ⌘ is still held at this moment,
     /// `mouse` where the pointer is (the same coordinates as `mouseAt`).
-    case hotkey(windows: [WindowEntry], optionIsDown: Bool, mouse: CGPoint)
+    case hotkey(windows: [WindowEntry], holdKeyIsDown: Bool, mouse: CGPoint)
     case tab
     case shiftTab
     case arrow(Arrow)
@@ -28,7 +28,7 @@ enum SwitcherEvent: Equatable {
     case mouseAt(CGPoint, wheelCentre: CGPoint)
     case click
     case space
-    case optionReleased
+    case holdKeyReleased
     case escape
     /// W, M, F, Q or H (decision 7).
     case actionKey(WindowAction)
@@ -126,14 +126,14 @@ func reduce(_ state: SwitcherState, _ event: SwitcherEvent) -> SwitcherStep {
 
 private func reduceClosed(_ event: SwitcherEvent) -> SwitcherStep {
     // A closed wheel hears only the hotkey; the app's key tap is off then (decision 3).
-    guard case .hotkey(let windows, let optionIsDown, let mouse) = event else {
+    guard case .hotkey(let windows, let holdKeyIsDown, let mouse) = event else {
         return (.closed, [])
     }
     let previousWindow = indexChosenOnOpen(windowCount: windows.count)
 
-    // Decision 4: a quick ⌥Tab, with ⌥ already up, switches to the previous window at once, as Alt+Tab does.
+    // Decision 4: a quick ⌘Tab, with ⌘ already up, switches to the previous window at once, as Alt+Tab does.
     // The wheel is never shown, so nothing has to hide it.
-    guard optionIsDown else {
+    guard holdKeyIsDown else {
         return (.closed, previousWindow.map { [.focus(windows[$0])] } ?? [])
     }
 
@@ -152,7 +152,7 @@ private func indexChosenOnOpen(windowCount: Int) -> Int? {
 
 private func reduceOpen(_ wheel: OpenWheel, _ event: SwitcherEvent) -> SwitcherStep {
     switch event {
-    // Choosing with the keys. ⌥Tab on an open wheel is one more Tab (the prototype's keydown handler).
+    // Choosing with the keys. ⌘Tab on an open wheel is one more Tab (the prototype's keydown handler).
     case .hotkey, .tab, .arrow(.right):
         return choose(stepped(wheel, by: 1), in: wheel)
     case .shiftTab, .arrow(.left):
@@ -176,7 +176,7 @@ private func reduceOpen(_ wheel: OpenWheel, _ event: SwitcherEvent) -> SwitcherS
         return refresh(wheel, with: windows)
 
     // Ending.
-    case .optionReleased, .click, .space:
+    case .holdKeyReleased, .click, .space:
         return commit(wheel)
     case .escape:
         return (.closed, [.hide])
@@ -264,7 +264,7 @@ private func indexChosenAfterRefresh(_ wheel: OpenWheel, windows: [WindowEntry])
 /// The window moves to the front of the recent order by the focus event that follows (decision 6,
 /// `RecentOrder.touched`), not here.
 /// 2026-12-12 (S4, decision 35): the app's Switcher also touches it the moment it runs `focus`
-/// (FocusTracker.touched), so a second quick ⌥Tab never waits for that event (D22's S2-review amendment).
+/// (FocusTracker.touched), so a second quick ⌘Tab never waits for that event (D22's S2-review amendment).
 private func commit(_ wheel: OpenWheel) -> SwitcherStep {
     guard let chosen = wheel.chosen else { return (.closed, [.hide]) }
     return (.closed, [.focus(chosen), .hide])

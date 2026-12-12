@@ -8,6 +8,9 @@
 #     ($TMPDIR/roundel-replaced.XXXXXX, printed; macOS empties temp folders by itself), then <app>.new into its place.
 #     The old bundle moves first because `mv` cannot put a folder over a folder: it moves it inside, says nothing and
 #     exits 0 (probed 2026-12-12).
+#   - An <app>.new from a build that was stopped (at the keychain's password window, say) moves into a temp folder too,
+#     $TMPDIR/roundel-interrupted.XXXXXX: it holds codesign's half-written file, which would break the next bundle's
+#     signature (2026-12-12).
 #   - A step that fails stops the script with a non-zero exit. A failed build leaves <app> as it was, so a Roundel
 #     running from it keeps running. Nothing is deleted.
 # Exit 0 = <app> is current. ROUNDEL_BUILD_SCRIPT is for test.sh only: a stand-in for build.sh, one that fails.
@@ -19,6 +22,11 @@ APP="${1:?usage: bash install-app.sh <app>}"
 
 if bash "$BUILD" --check "$APP"; then
     exit 0
+fi
+if [ -e "$APP.new" ]; then
+    INTERRUPTED="$(mktemp -d "${TMPDIR:-/tmp}/roundel-interrupted.XXXXXX")"
+    mv "$APP.new" "$INTERRUPTED/"
+    echo "   an interrupted build is now in $INTERRUPTED"
 fi
 bash "$BUILD" "$APP.new"
 if [ -e "$APP" ]; then
