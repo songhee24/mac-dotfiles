@@ -1,7 +1,7 @@
 import AppKit
 import ApplicationServices
 
-// Roundel: hold ⌥ and press Tab to see the windows as a wheel. This file wires the parts, in the order they start.
+// Roundel: hold ⌘ and press Tab to see the windows as a wheel. This file wires the parts, in the order they start.
 // S4 (2026-12-12): the real windows, from every desktop, and real switching. S5 (2026-12-12): the wheel on screen,
 // with the mouse. S6 (2026-12-12): the chosen window's picture in the centre (WheelPanel holds it). S7 (2026-12-12):
 // the action keys W M F Q H, and the apps without windows.
@@ -33,9 +33,9 @@ focusTracker.start()
 let windowFocus = WindowFocus(catalog: catalog)
 let windowActions = WindowActions(catalog: catalog)
 
-// ⌥Tab reaches the switcher; while the wheel is open the key tap hears its keys and the wheel's panel its mouse; the
-// switcher turns the tap on and off and shows and hides the panel. The tap is made now, so the first ⌥Tab is quick;
-// without Accessibility the first ⌥Tab after it is granted makes it. The panel is made now too, hidden.
+// ⌘Tab reaches the switcher; while the wheel is open the key tap hears its keys and the wheel's panel its mouse; the
+// switcher turns the tap on and off and shows and hides the panel. The tap is made now, so the first ⌘Tab is quick;
+// without Accessibility the first ⌘Tab after it is granted makes it. The panel is made now too, hidden.
 let keyTap = KeyTap()
 keyTap.makeIfAllowed()
 let wheelPanel = WheelPanel()
@@ -45,12 +45,14 @@ let switcher = Switcher(
     windowActions: windowActions
 )
 hotkey.onPress = { pressedAt in switcher.hotkeyPressed(at: pressedAt) }
+// Without Accessibility ⌘Tab goes back to macOS's own switcher, and with it to Roundel again (decision 58).
+permissions.onAccessibilityChange = { hotkey.claimCommandTab() }
 keyTap.onWheelKey = { event in switcher.send(event) }
 wheelPanel.onMouse = { event in switcher.send(event) }
 // macOS has answered an action key (S7, 2026-12-12): an open wheel reads its list again.
 windowActions.onResult = { switcher.listChanged() }
 // Each wheel checks Screen Recording as it opens (S6 review LOW-1, 2026-12-12): a grant or a revoke since the last
-// check shows in the menu-bar item at the next ⌥Tab.
+// check shows in the menu-bar item at the next ⌘Tab.
 wheelPanel.onScreenRecordingChecked = { isGranted in permissions.screenRecordingChecked(isGranted: isGranted) }
 hotkey.start()
 

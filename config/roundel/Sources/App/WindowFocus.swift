@@ -7,7 +7,7 @@ import ApplicationServices
 /// 2026-12-12 (S4, decision 34): every window comes to the front through the private SkyLight pair
 /// (PrivateAPI.bringToFront), on this desktop too. The brief had "AX raise + activate" for this desktop and SkyLight
 /// only for the other one, but since macOS 14 a background app's request to activate another app may be refused
-/// (cooperative activation), and a quick ⌥Tab must not hang on that. Without the private calls it falls back to that
+/// (cooperative activation), and a quick ⌘Tab must not hang on that. Without the private calls it falls back to that
 /// public way: activate the app (macOS moves to a desktop that holds its windows), then AX raise.
 @MainActor
 final class WindowFocus {

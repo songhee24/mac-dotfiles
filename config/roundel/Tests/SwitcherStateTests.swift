@@ -3,16 +3,16 @@ import Testing
 
 // One switch, event by event, through `reduce(state, event)`. The behaviour spec is the prototype
 // (prototype/roundel-prototype.html, variant A2: openWheel / choose / commit / cancel) plus the plan's
-// decisions 4 (⌥ already up), 7 (keys) and 9 (mouse).
+// decisions 4 (⌘ already up), 7 (keys) and 9 (mouse).
 //
 // The wheel's centre is (500, 500) in every test; AppKit's y grows upward, so (500, 700) is straight up.
 
 private let centre = CGPoint(x: 500, y: 500)
 private let mouseAtOpen = CGPoint(x: 520, y: 520)
 
-/// The wheel right after ⌥Tab with ⌥ still held.
+/// The wheel right after ⌘Tab with ⌘ still held.
 private func opened(_ list: [WindowEntry]) -> SwitcherState {
-    reduce(.closed, .hotkey(windows: list, optionIsDown: true, mouse: mouseAtOpen)).state
+    reduce(.closed, .hotkey(windows: list, holdKeyIsDown: true, mouse: mouseAtOpen)).state
 }
 
 /// The state after `events`, one after another.
@@ -27,7 +27,7 @@ private func chosenIndex(_ state: SwitcherState) -> Int? {
 
 @Suite struct OpeningTheWheel {
     @Test func theHotkeyShowsTheWheelWithThePreviousWindowChosen() {
-        let (state, effects) = reduce(.closed, .hotkey(windows: windows(5), optionIsDown: true, mouse: mouseAtOpen))
+        let (state, effects) = reduce(.closed, .hotkey(windows: windows(5), holdKeyIsDown: true, mouse: mouseAtOpen))
 
         #expect(chosenIndex(state) == 1)
         #expect(effects == [.show])
@@ -41,7 +41,7 @@ private func chosenIndex(_ state: SwitcherState) -> Int? {
         let empty = opened([])
         #expect(empty == .open(OpenWheel(windows: [], chosenIndex: nil, restingMouse: mouseAtOpen)))
 
-        let (state, effects) = reduce(empty, .optionReleased)
+        let (state, effects) = reduce(empty, .holdKeyReleased)
 
         #expect(state == .closed)
         #expect(effects == [.hide])
@@ -50,14 +50,14 @@ private func chosenIndex(_ state: SwitcherState) -> Int? {
     @Test func aHotkeyWithOptionAlreadyUpFocusesThePreviousWindowAtOnceAndNeverShows() {
         let list = windows(5)
 
-        let (state, effects) = reduce(.closed, .hotkey(windows: list, optionIsDown: false, mouse: mouseAtOpen))
+        let (state, effects) = reduce(.closed, .hotkey(windows: list, holdKeyIsDown: false, mouse: mouseAtOpen))
 
         #expect(state == .closed)
         #expect(effects == [.focus(list[1])])
     }
 
     @Test func aHotkeyWithOptionAlreadyUpAndNoWindowsDoesNothing() {
-        let (state, effects) = reduce(.closed, .hotkey(windows: [], optionIsDown: false, mouse: mouseAtOpen))
+        let (state, effects) = reduce(.closed, .hotkey(windows: [], holdKeyIsDown: false, mouse: mouseAtOpen))
 
         #expect(state == .closed)
         #expect(effects.isEmpty)
@@ -66,7 +66,7 @@ private func chosenIndex(_ state: SwitcherState) -> Int? {
     @Test func keysAndTheMouseDoNothingWhileTheWheelIsClosed() {
         let events: [SwitcherEvent] = [
             .tab, .shiftTab, .digit(1), .arrow(.right), .mouseAt(CGPoint(x: 700, y: 500), wheelCentre: centre),
-            .click, .space, .optionReleased, .escape, .actionKey(.close), .listRefreshed(windows(3)),
+            .click, .space, .holdKeyReleased, .escape, .actionKey(.close), .listRefreshed(windows(3)),
         ]
 
         for event in events {
@@ -118,8 +118,8 @@ private func chosenIndex(_ state: SwitcherState) -> Int? {
     }
 
     @Test func theHotkeyAgainWhileOpenStepsLikeTab() {
-        // The prototype: ⌥Tab on an open wheel is choose(sel + 1).
-        let again = SwitcherEvent.hotkey(windows: [], optionIsDown: true, mouse: mouseAtOpen)
+        // The prototype: ⌘Tab on an open wheel is choose(sel + 1).
+        let again = SwitcherEvent.hotkey(windows: [], holdKeyIsDown: true, mouse: mouseAtOpen)
 
         #expect(chosenIndex(after([again], from: opened(windows(5)))) == 2)
     }
@@ -172,7 +172,7 @@ private func chosenIndex(_ state: SwitcherState) -> Int? {
 
     @Test func theMouseDoesNotChooseBeforeItHasMovedSinceTheWheelOpened() {
         // The wheel opens under a resting mouse that points at slice 2; the pick stays the previous window.
-        let start = reduce(.closed, .hotkey(windows: windows(4), optionIsDown: true, mouse: down)).state
+        let start = reduce(.closed, .hotkey(windows: windows(4), holdKeyIsDown: true, mouse: down)).state
 
         let (state, effects) = reduce(start, .mouseAt(down, wheelCentre: centre))
 
@@ -183,7 +183,7 @@ private func chosenIndex(_ state: SwitcherState) -> Int? {
     @Test func onceMovedTheMouseChoosesEvenBackAtThePlaceWhereItRested() {
         // 2026-12-12 (review M2): the first move points at slice 1, which is already chosen, so it changes
         // no pick. It still counts as "moved": back at the resting place the mouse now picks slice 2.
-        let start = reduce(.closed, .hotkey(windows: windows(4), optionIsDown: true, mouse: down)).state
+        let start = reduce(.closed, .hotkey(windows: windows(4), holdKeyIsDown: true, mouse: down)).state
         #expect(chosenIndex(start) == 1)
 
         let state = after([.mouseAt(right, wheelCentre: centre), .mouseAt(down, wheelCentre: centre)], from: start)
@@ -229,7 +229,7 @@ private func chosenIndex(_ state: SwitcherState) -> Int? {
     @Test func releasingOptionFocusesTheChosenWindowThenHides() {
         let list = windows(5)
 
-        let (state, effects) = reduce(after([.tab], from: opened(list)), .optionReleased)
+        let (state, effects) = reduce(after([.tab], from: opened(list)), .holdKeyReleased)
 
         #expect(state == .closed)
         #expect(effects == [.focus(list[2]), .hide])
@@ -253,7 +253,7 @@ private func chosenIndex(_ state: SwitcherState) -> Int? {
     @Test func anAppWithoutWindowsIsFocusedLikeAWindow() {
         let music = appWithoutWindows("Music", pid: 7)
 
-        let effects = reduce(opened([window(1), music]), .optionReleased).effects
+        let effects = reduce(opened([window(1), music]), .holdKeyReleased).effects
 
         #expect(effects == [.focus(music), .hide])
     }
@@ -389,7 +389,7 @@ private func chosenIndex(_ state: SwitcherState) -> Int? {
         let refreshed = after([.listRefreshed([window(99, pid: 999)] + list)], from: onWindowThree)
 
         #expect(chosenIndex(refreshed) == 3)
-        #expect(reduce(refreshed, .optionReleased).effects == [.focus(list[2]), .hide])
+        #expect(reduce(refreshed, .holdKeyReleased).effects == [.focus(list[2]), .hide])
     }
 
     @Test func aChosenWindowIsNotTakenForAnotherWindowOfItsApp() {
@@ -466,7 +466,7 @@ private func chosenIndex(_ state: SwitcherState) -> Int? {
     @Test func aRefreshDoesNotLetAStillMousePick() {
         // The mouse rests on slice 2 of 4; the refresh must not turn that rest into a pick.
         let down = CGPoint(x: 500, y: 300)
-        let start = reduce(.closed, .hotkey(windows: windows(4), optionIsDown: true, mouse: down)).state
+        let start = reduce(.closed, .hotkey(windows: windows(4), holdKeyIsDown: true, mouse: down)).state
 
         let state = after([.listRefreshed(windows(3)), .mouseAt(down, wheelCentre: centre)], from: start)
 

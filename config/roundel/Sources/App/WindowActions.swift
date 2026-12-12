@@ -108,8 +108,8 @@ final class WindowActions {
 
     /// AltTab's order for W and M on a full-screen window: out of full screen, then the step a second later. Any other
     /// window: the step at once.
-    /// The step runs even when ⌥ was released meanwhile, as AltTab's does. The wheel's watch on the window has then
-    /// ended, so a wheel opened within that second keeps the slice until the next ⌥Tab (S7 review LOW-3; D46).
+    /// The step runs even when ⌘ was released meanwhile, as AltTab's does. The wheel's watch on the window has then
+    /// ended, so a wheel opened within that second keeps the slice until the next ⌘Tab (S7 review LOW-3; D46).
     private func afterLeavingFullScreen(_ window: AXUIElement, then step: @escaping @MainActor () -> Void) {
         guard window.bool(Self.fullScreen) == true else {
             step()
@@ -203,7 +203,7 @@ private final class ActionResults {
             MainActor.assumeIsolated { results.heard(name) }
         }
         guard AXObserverCreate(entry.pid, callback, &created) == .success, let observer = created else {
-            log("action: \(entry.logText) cannot be watched, so the wheel shows its change at the next ⌥Tab")
+            log("action: \(entry.logText) cannot be watched, so the wheel shows its change at the next ⌘Tab")
             return
         }
         // WindowActions keeps this object for the whole run, so the observer may hold it unretained.

@@ -44,6 +44,9 @@ enum Permission {
 /// `git show 6283eff:config/roundel/Sources/App/Permissions.swift`.
 @MainActor
 final class Permissions: NSObject {
+    /// Accessibility was granted or taken away (decision 58: ⌘Tab then changes hands).
+    var onAccessibilityChange: @MainActor () -> Void = {}
+
     private var accessibilityIsGranted = false
     private var screenRecordingIsGranted = false
     private var statusItem: NSStatusItem?
@@ -104,7 +107,7 @@ final class Permissions: NSObject {
     }
 
     /// Screen Recording as a wheel found it on opening (S6 review LOW-1, 2026-12-12; WindowPreview): its own check,
-    /// so a grant (with "Later", Roundel not restarted) takes the item away at the next ⌥Tab, and a revoke brings it
+    /// so a grant (with "Later", Roundel not restarted) takes the item away at the next ⌘Tab, and a revoke brings it
     /// back. ← Only launch, the Accessibility list's changes and a click checked it, so the item stayed after a grant.
     func screenRecordingChecked(isGranted: Bool) {
         update(accessibility: accessibilityIsGranted, screenRecording: isGranted)
@@ -115,7 +118,8 @@ final class Permissions: NSObject {
             return
         }
 
-        if accessibilityNow != accessibilityIsGranted {
+        let accessibilityChanged = accessibilityNow != accessibilityIsGranted
+        if accessibilityChanged {
             log("permissions: Accessibility \(accessibilityNow ? "granted" : "taken away")")
         }
         if screenRecordingNow != screenRecordingIsGranted {
@@ -123,6 +127,7 @@ final class Permissions: NSObject {
         }
         (accessibilityIsGranted, screenRecordingIsGranted) = (accessibilityNow, screenRecordingNow)
         showStatusItemWhileMissing()
+        if accessibilityChanged { onAccessibilityChange() }
     }
 
     /// The permissions missing now, Accessibility first.

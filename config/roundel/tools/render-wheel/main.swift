@@ -6,7 +6,7 @@ import AppKit
 //
 // Arguments: <out.png> <chosen index> <window count> <centre: icon | picture>. With `picture` the centre shows a still
 // drawn here, never taken from the screen (S6, 2026-12-12): nothing here calls ScreenCaptureKit. The file reads in the
-// order of one render: the windows · the wheel ⌥Tab opens over them · the centre's picture · the screen under it · the
+// order of one render: the windows · the wheel ⌘Tab opens over them · the centre's picture · the screen under it · the
 // PNG.
 
 // MARK: - 1. His sample windows
@@ -56,7 +56,7 @@ let iconsByPid = Dictionary(uniqueKeysWithValues: sampleApps.enumerated().map { 
     (pid(ofApp: appIndex), NSWorkspace.shared.icon(forFile: app.bundle))
 })
 
-// MARK: - 2. The wheel ⌥Tab opens over them
+// MARK: - 2. The wheel ⌘Tab opens over them
 
 let wheel = OpenWheel(windows: Array(allWindows.prefix(windowCount)), chosenIndex: chosen, restingMouse: nil)
 

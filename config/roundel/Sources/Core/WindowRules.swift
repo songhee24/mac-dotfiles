@@ -70,7 +70,7 @@ enum WindowRules {
     // MARK: - 2. The rules
 
     /// Whether the wheel lists any window of this app: only a regular app's, while it runs. The catalog asks AX only
-    /// where this says yes, so the many menu-bar apps cost nothing on a ⌥Tab.
+    /// where this says yes, so the many menu-bar apps cost nothing on a ⌘Tab.
     ///
     /// 2026-12-12 (S4): the brief's `shows(role:subrole:isRegularApp:)` became this and `shows(role:subrole:)`: the
     /// app is checked once, before any AX call, not with each window.

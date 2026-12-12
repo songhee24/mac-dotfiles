@@ -74,7 +74,7 @@ struct PreviewRequests<Picture: Equatable>: Equatable {
     // MARK: - A wheel opens
 
     /// Nothing taken yet, so the icon until a still comes back: a still lives only as long as its wheel, since the
-    /// windows change between two ⌥Tabs. The ids go on from the last wheel's.
+    /// windows change between two ⌘Tabs. The ids go on from the last wheel's.
     func opened(screenRecordingIsGranted: Bool) -> PreviewRequests {
         PreviewRequests(
             slot: .icon, canTakeStills: screenRecordingIsGranted, wanted: nil, out: nil, answers: [:], lastID: lastID

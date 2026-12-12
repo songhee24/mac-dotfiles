@@ -1,7 +1,7 @@
 import AppKit
 import ApplicationServices
 
-/// The windows for a wheel that opens, read fresh on every ⌥Tab (decision 5): every window of every regular app, on
+/// The windows for a wheel that opens, read fresh on every ⌘Tab (decision 5): every window of every regular app, on
 /// every desktop and screen, minimized ones and hidden apps' too. This file only reads the two sources; Core's
 /// WindowRules decides which windows show and merges the two lists by window id.
 /// S7 (2026-12-12): then, last, every regular app that has no window, and read again for an open wheel once macOS has

@@ -9,13 +9,14 @@ import Foundation
 /// and Roundel goes on with less:
 ///   - the SkyLight front calls: WindowFocus activates the app the public way;
 ///   - the two desktop lookups: the merge counts every window-server window as ordered in and on a desktop;
+///   - the two system-hotkey calls: macOS's own switcher stays on and answers ⌘Tab, so the wheel never opens;
 ///   - `_AXUIElementGetWindow` has no public way at all: AX's windows have no ids and are skipped, so the list keeps
 ///     only the windows on other desktops, and the recent order holds only the windows Roundel itself switched to,
 ///     since the Switcher touches each window it focuses (S4 review L4, 2026-12-12; S4 re-check LOW-2, the same day
 ///     ← "the recent order stays empty").
 ///
-/// All seven were found by name on macOS 27.0.1 (2026-12-12; looked up only). Their arguments are the ones open-source
-/// window managers rely on (yabai, MIT); the code here is written fresh (AltTab, which makes the same calls, is GPL-3).
+/// All nine were found by name on macOS 27.0.1 (2026-12-12). Their arguments are the ones open-source window managers
+/// rely on (yabai, MIT); the code here is written fresh (AltTab, which makes the same calls, is GPL-3).
 /// `SLSWindowIsOrderedIn`'s were read by the S4 review's probe: 1 for every real window, 0 for the hidden overlays.
 @MainActor
 enum PrivateAPI {
@@ -85,6 +86,21 @@ enum PrivateAPI {
         return record
     }
 
+    // MARK: - macOS's own ⌘Tab switcher
+
+    /// Turns macOS's own ⌘Tab and ⌘⇧Tab on or off (decision 58). They stay as set after the process that set them ends.
+    static func turnSystemSwitcher(on isOn: Bool) {
+        guard let systemHotkeyIsOn, let setSystemHotkey else { return }
+        // Already so: nothing to do and nothing to log, as this is asked whenever any app quits.
+        guard systemSwitcherHotkeys.contains(where: { systemHotkeyIsOn($0) != isOn }) else { return }
+
+        let statuses = systemSwitcherHotkeys.map { setSystemHotkey($0, isOn) }
+        log("macOS's own ⌘Tab switcher: turned \(isOn ? "on" : "off") (statuses \(statuses))")
+    }
+
+    /// macOS's numbers for its own ⌘Tab and ⌘⇧Tab (read on 27.0.1, 2026-12-12: the Tab key with ⌘, and with ⌘⇧).
+    private static let systemSwitcherHotkeys: [Int32] = [1, 2]
+
     // MARK: - The calls, looked up by name
 
     private typealias GetWindow = @convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> AXError
@@ -99,6 +115,8 @@ enum PrivateAPI {
     private typealias PostEventRecord = @convention(c) (
         UnsafeMutablePointer<ProcessSerialNumber>, UnsafeMutablePointer<UInt8>
     ) -> Int32
+    private typealias SystemHotkeyIsOn = @convention(c) (Int32) -> Bool
+    private typealias SetSystemHotkey = @convention(c) (Int32, Bool) -> Int32
 
     private static let hiServices = dlopen(
         "/System/Library/Frameworks/ApplicationServices.framework/Frameworks/HIServices.framework/HIServices", RTLD_LAZY
@@ -118,6 +136,12 @@ enum PrivateAPI {
         "_SLPSSetFrontProcessWithOptions", in: skyLight, as: SetFrontProcess.self
     )
     private static let postEventRecord = function("SLPSPostEventRecordTo", in: skyLight, as: PostEventRecord.self)
+    private static let systemHotkeyIsOn = function(
+        "SLSIsSymbolicHotKeyEnabled", in: skyLight, as: SystemHotkeyIsOn.self
+    )
+    private static let setSystemHotkey = function(
+        "SLSSetSymbolicHotKeyEnabled", in: skyLight, as: SetSystemHotkey.self
+    )
 
     private static func function<Function>(
         _ name: String, in library: UnsafeMutableRawPointer?, as type: Function.Type

@@ -3,8 +3,8 @@
 # official Homebrew casks. Raycast was part of it, off for now (see APPS). Idempotent.
 #   - First run only: saves a snapshot of the Mac as it was (~/.mac-dotfiles-snapshot/) for restore.sh.
 #   - Then installs the apps, copies the saved settings from config/ (if any), adds the OmniWM scratchpad helper
-#     (LaunchAgent, 2026-10-08), clip-bridge (LaunchAgent, 2026-11-28) and Roundel (the Option+Tab wheel, LaunchAgent,
-#     2026-12-12), and starts AltTab and Stats. OmniWM is installed but not started (2026-12-12, see "Start").
+#     (LaunchAgent, 2026-10-08), clip-bridge (LaunchAgent, 2026-11-28) and Roundel (the Command+Tab wheel, LaunchAgent,
+#     2026-12-12), and starts Stats. OmniWM and AltTab are installed but not started (2026-12-12, see "Start").
 # Undo everything: bash restore.sh      Save your tuned settings into this repo: bash save.sh
 set -euo pipefail
 REPO=$(cd "$(dirname "$0")" && pwd)
@@ -130,9 +130,9 @@ fi
 defaults write com.apple.screencapture show-thumbnail -bool false
 killall SystemUIServer 2> /dev/null || true
 
-# 2026-12-12: Roundel - hold Option and press Tab: every window as a wheel (config/roundel; the plan with every
+# 2026-12-12: Roundel - hold Command and press Tab: every window as a wheel (config/roundel; the plan with every
 # decision: .claude/plans/roundel-mac-2026-12-12.md). Built here into ~/Applications, so the repo holds no binary.
-say "Roundel: Option+Tab shows every window as a wheel (LaunchAgent)"
+say "Roundel: Command+Tab shows every window as a wheel (LaunchAgent)"
 ROUNDEL_LABEL=com.mac-dotfiles.roundel
 ROUNDEL_APP="$HOME/Applications/Roundel.app"
 ROUNDEL_AGENT="$HOME/Library/LaunchAgents/$ROUNDEL_LABEL.plist"
@@ -180,16 +180,15 @@ fi
 
 say "Start"
 # By path: right after brew moves an app in, LaunchServices may not know its name yet ("Unable to find application").
-# 2026-12-12 ← was: for app in OmniWM AltTab Stats. OmniWM is off since 2026-10-08, and its saved settings bind
-# Option+Tab and Option+1..9, Roundel's keys (decision 15 of the Roundel plan): starting it here took those keys, and
-# tiled every window, on each run. It stays installed. Bring it back: add OmniWM to this loop (README > Roundel says
-# what clashes then).
-for app in AltTab Stats; do open "/Applications/$app.app" || echo "   could not open $app"; done
+# 2026-12-12 ← was: for app in OmniWM AltTab Stats. OmniWM is off since 2026-10-08: starting it here tiled every
+# window on each run. AltTab holds Command+Tab, which is Roundel's now (decision 58 of the Roundel plan), and only one
+# app can hold it. Both stay installed. Bring one back: add it to this loop (AltTab: README > Roundel first).
+for app in Stats; do open "/Applications/$app.app" || echo "   could not open $app"; done
 cat <<'EOF'
 Done. Allow the permissions macOS asks for (System Settings > Privacy & Security):
   OmniWM  - Device Control and Data Access + Input Monitoring (Screen Recording optional: Overview thumbnails)
-  AltTab  - Device Control and Data Access + Screen Recording (window previews); then AltTab > Controls:
-            Shortcut 1 hold key -> Command (free), delete Shortcut 2 (Pro-only, and its Option-` clashes with OmniWM)
+  AltTab  - not started: Roundel has Command+Tab, and only one app can hold it. If AltTab runs, quit it and turn off
+            its "Start at login"; Roundel then takes Command+Tab by itself
   clip-bridge - if macOS asks to let it paste from other apps, allow it (it reads a copied picture to save it as a file)
   Roundel - Device Control and Data Access (it asks once) + Screen & System Audio Recording (window pictures; it never
             asks: add ~/Applications/Roundel.app with +). A menu-bar triangle shows while one is missing; click it.

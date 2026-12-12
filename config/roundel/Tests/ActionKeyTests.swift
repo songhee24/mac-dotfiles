@@ -11,9 +11,9 @@ import Testing
 
 private let mouseAtOpen = CGPoint(x: 520, y: 520)
 
-/// The wheel right after ⌥Tab with ⌥ still held: the second entry is chosen.
+/// The wheel right after ⌘Tab with ⌘ still held: the second entry is chosen.
 private func opened(_ list: [WindowEntry]) -> SwitcherState {
-    reduce(.closed, .hotkey(windows: list, optionIsDown: true, mouse: mouseAtOpen)).state
+    reduce(.closed, .hotkey(windows: list, holdKeyIsDown: true, mouse: mouseAtOpen)).state
 }
 
 /// The state after `events`, one after another.
@@ -64,14 +64,14 @@ private func openWheel(_ state: SwitcherState) -> OpenWheel? {
         #expect(openWheel(empty)?.chosen == nil)
         #expect(redraw == [.redraw])
 
-        let (state, commit) = reduce(empty, .optionReleased)
+        let (state, commit) = reduce(empty, .holdKeyReleased)
         #expect(state == .closed)
         #expect(commit == [.hide])
     }
 
     @Test func wOnTheOnlyWindowOfAnAppThatKeepsRunningLeavesTheAppChosen() {
         // TextEdit keeps running with no window, so it comes back last, as an app without windows (decision 5), and
-        // the pick lands on it: nothing followed the closed window (decision 25). Releasing ⌥ switches to the app.
+        // the pick lands on it: nothing followed the closed window (decision 25). Releasing ⌘ switches to the app.
         let document = window(1, app: "TextEdit", pid: 4)
         let onDocument = opened([document])
 
@@ -80,7 +80,7 @@ private func openWheel(_ state: SwitcherState) -> OpenWheel? {
         )
 
         #expect(openWheel(refreshed)?.chosen == appWithoutWindows("TextEdit", pid: 4))
-        #expect(reduce(refreshed, .optionReleased).effects == [.focus(appWithoutWindows("TextEdit", pid: 4)), .hide])
+        #expect(reduce(refreshed, .holdKeyReleased).effects == [.focus(appWithoutWindows("TextEdit", pid: 4)), .hide])
     }
 
     @Test func qRemovesEverySliceOfTheAppOnceTheListIsReadAgain() {

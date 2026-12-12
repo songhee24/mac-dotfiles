@@ -6,7 +6,7 @@ import ApplicationServices
 ///     terminated (it is no longer watched and its windows leave the order);
 ///   - one AXObserver per regular app: its focused window changed (⌘` between two Chrome windows), or a window that
 ///     was in use was destroyed.
-/// The Switcher also calls `touched` the moment it focuses a window (D22, S2 review): a second quick ⌥Tab must not
+/// The Switcher also calls `touched` the moment it focuses a window (D22, S2 review): a second quick ⌘Tab must not
 /// wait for these events, or it would focus the same window again.
 ///
 /// The file reads in the order of its life: started (and seeded) · the events · the Switcher's touch.
@@ -28,7 +28,7 @@ final class FocusTracker {
             observeWorkspace(NSWorkspace.didTerminateApplicationNotification) { $0.appTerminated($1) },
         ]
         NSWorkspace.shared.runningApplications.forEach(watch)
-        // Seeded with the window in use now, so a quick ⌥Tab right after launch goes to the right window
+        // Seeded with the window in use now, so a quick ⌘Tab right after launch goes to the right window
         // (S2 review L1).
         if let frontApp = NSWorkspace.shared.frontmostApplication {
             touchFocusedWindow(of: frontApp.processIdentifier)
