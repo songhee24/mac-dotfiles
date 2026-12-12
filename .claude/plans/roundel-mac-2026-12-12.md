@@ -484,6 +484,54 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
       WindowPreview → WindowStills. The simpler alternative, for later: WindowStills reads its list again, once per
       window per wheel, when a window is missing from it, with no call through the Switcher or WheelPanel.
     - Tests: 189 → 192, in 36 suites.
+52. (S8, 2026-12-12) Install as built (install.sh's Roundel block, after clip-bridge's):
+    - First `build.sh --check ~/Applications/Roundel.app`. It gives exit 0 and "unchanged" when the sealed hash matches
+      the sources and the signature is valid (the rule a build uses), so nothing is built or signed and no keychain
+      dialog can show; else exit 1 and "needs a build". `--check` is build.sh's only change: its build and signing
+      lines are as in S3, so decision 37's premise holds.
+    - On "needs a build": build.sh into `Roundel.app.new`; then the old bundle moves into a new temp folder
+      (`$TMPDIR/roundel-replaced.XXXXXX`, printed; macOS empties temp folders by itself, nothing is deleted); then
+      `.new` moves into place. This deviates from the brief's "then mv over": BSD `mv` puts a folder INSIDE an
+      existing folder, says nothing and exits 0 (probed 2026-12-12), so `.new` would have landed inside the old bundle.
+    - A failed build or move returns before the old bundle is touched: no plist is written, the agent is not
+      restarted, and a Roundel already running keeps running (clip-bridge's rule).
+    - codesign signs a folder named `Roundel.app.new` as an app bundle, and the signature stays valid after the rename
+      (probed ad-hoc, 2026-12-12).
+    - Every run then writes the plist and restarts the agent (bootout → `wait_until_agent_is_gone` → bootstrap),
+      unchanged or not, as clip-bridge's block does.
+    - After a build signed ad-hoc, install.sh says both permissions must be given (again). It reads
+      `Signature=adhoc` from the new bundle, not from build.sh's message.
+    - Tests: test.sh's "install.sh's steps", 7 checks in its temp folder. `--check` on a missing bundle needs a build
+      and builds nothing; build.sh builds `.new`; after the move `--check` says unchanged; a second build.sh says
+      unchanged and leaves the program as it was (the brief's case: decision 30's S3 check, now also on the moved
+      bundle); `--check` on an outdated bundle needs a build and leaves it as it was. Red first: the three answer
+      checks failed before `--check` existed (build.sh took `--check` for its output path and stopped at mkdir).
+    - install.sh's own lines run for real only at the live gate. Before that, a sandbox ran them cut out of install.sh
+      verbatim (the function and its condition; ad-hoc, a temp Applications folder, no launchctl): a first install,
+      an unchanged second run, a replace after a change, and a failed build all did as above.
+53. (S8, 2026-12-12) The plist adds `ProcessType Interactive` to the brief's keys. `man launchd.plist`: left
+    unspecified, launchd "will apply light resource limits to the job, throttling its CPU usage and I/O bandwidth",
+    and Roundel holds the keyboard while it reads the window list (decision 32's 100 ms budget). The effect is
+    UNCONFIRMED until the live `list:` and `show:` times. Reversible: drop the key.
+54. (S8, 2026-12-12) install.sh no longer starts OmniWM: its "Start" loop opens AltTab and Stats, and the old line stays
+    as a dated ← comment.
+    - Found while building S8: the loop opened OmniWM on every run. So the live gate's own `bash install.sh` would have
+      started it, with Option+Tab (focusPrevious) and Option+1…9 bound in its saved `config/omniwm/settings.toml`
+      (decision 15), and its tiling across his two desktops.
+    - OmniWM stays installed (APPS), its settings are still copied, and install.sh still bootstraps its scratchpad
+      agent. That agent is untouched by S8 and not loaded today; install.sh's comment says it exits while OmniWM is
+      not up and KeepAlive starts it again, so after an install it restarts every 20 s (his call).
+    - Reversible: put OmniWM back in the loop.
+55. (S8, 2026-12-12) restore.sh: bootout, then `rm -f` the plist exactly as its scratchpad and clip-bridge blocks do
+    (the brief's "remove the plist"; the coordinator's "move the plist out … the way the house does" read as that
+    removal), then `tccutil reset All com.mac-dotfiles.roundel`. The app, the log and the certificate stay, and the
+    README says how to remove them by hand. UNCONFIRMED on 27: that `tccutil reset All` clears both lists for an app
+    in ~/Applications.
+56. (S8, 2026-12-12) Names in install.sh, restore.sh and the README: the Accessibility list is "Device Control and Data
+    Access", as install.sh's AltTab line (2026-10-07) and Permissions.swift's note call it on macOS 27; Screen
+    Recording's list is "Screen & System Audio Recording" (decision 45, UNCONFIRMED on 27). The menu-bar item's
+    tooltip still says "Roundel needs Accessibility" (`Permission.name`); S8 changes no app code. If the live gate
+    shows the list under the new name only, rename it there.
 
 ## Slices (one PR each, in order; briefs in `.claude/plans/roundel/`)
 - S1 core-wheel: slice geometry + paging + the test harness — gate `bash config/roundel/test.sh`
@@ -667,6 +715,36 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
   - (S7 review) M on a full-screen window, then ⌥ released at once: the window still leaves full screen and is
     minimized about a second later. The same with W (decision 46).
 - S8 packaging: install.sh, restore.sh, README, LaunchAgent — gate + install twice + idle CPU
+  (2026-12-12: built, live gate open; the live-check commit ticks this line. Built on `feat/roundel-s8-packaging`,
+  which is `feat/clip-bridge` (PR #1, not merged) with main merged in, so its PR waits for #1 (decision 14). Decisions
+  52–56. The away-mode gate (decision 37) ran twice:
+  - 192 tests in 36 suites pass, and the renderer typechecks;
+  - 16 of the 18 bundle checks pass (7 new: install.sh's steps), and only the two identity checks fail.
+  Also: `bash -n install.sh restore.sh` passes; the plist, rendered from install.sh with sample values, passes
+  `plutil -lint`; clip-bridge's own test.sh passes all 40 cases, twice (a private pasteboard and temp folders, no
+  agent); the sandbox run of install.sh's own lines passes (decision 52). install.sh and restore.sh were never run, and
+  nothing was installed, started, booted out, reset or signed with the identity.) The live gate, at the Mac:
+  - First the full gate once: `bash config/roundel/test.sh` with no `ROUNDEL_SIGNING_IDENTITY`, and "Always Allow" if
+    the keychain dialog shows (decision 37). It exits 0.
+  - `bash install.sh` (a first install: no `~/Applications/Roundel.app` yet): "needs a build", built into
+    `Roundel.app.new` and moved into place, signed by "Roundel Local Signing"; the agent starts (a `start: Roundel,
+    build <hash>` line in `~/Library/Logs/roundel.log`). macOS asks for Device Control and Data Access once; Screen &
+    System Audio Recording is added with + (the menu-bar triangle's click opens its list). OmniWM is not started
+    (decision 54).
+  - `bash install.sh` again: "unchanged: …", the agent restarts (a second `start:` line, the same build hash), and both
+    permissions survive: ⌥Tab opens the wheel, the centre shows a picture, and no triangle shows.
+  - The replace path and decision 17's open point (that TCC keeps a not-trusted leaf's grants): change one comment in
+    a file under `config/roundel/Sources` (not committed), then `bash install.sh`: "needs a build", the old bundle
+    moves to the printed `roundel-replaced` temp folder, a new `start:` line with a new build hash, and both
+    permissions still hold. Undo the comment and install again (one more rebuild).
+  - `ps -o %cpu= -p $(pgrep -x Roundel)` shows 0.0 after 60 s idle.
+  - ⌘Tab still opens AltTab, and clip-bridge still pastes a copied picture's path into Ghostty.
+  - The `list:`, `show:` and `focus:` times under launchd stay within decision 32's 100 ms budget (decision 53).
+  - The README's key table matches what the wheel does.
+  - Only if he wants: removing Roundel alone means the three lines of restore.sh's Roundel block by hand.
+    `bash restore.sh` itself also uninstalls OmniWM, AltTab and Stats with their data (brew --zap), so it is no
+    test run for Roundel. After it: no agent, Roundel in neither list, and the app, the log and the certificate still
+    there; `bash install.sh` brings it back.
 
 ## Risks
 - Focusing a window on the other desktop needs private SkyLight calls; S4 proves it live (fallback: activate the app and

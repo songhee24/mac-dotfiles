@@ -15,7 +15,7 @@ AltTab Pro (search, styles, auto-size, Shortcut 2+) is paid with a 14-day trial 
 
 ## Install · restore · save
 ```sh
-bash install.sh   # first run saves a snapshot of the Mac, then installs + starts the four apps
+bash install.sh   # first run saves a snapshot of the Mac, then installs + starts the apps (OmniWM: installed only, see Roundel)
 bash restore.sh   # back to exactly before: apps + their data + permissions removed, Dock/Spaces/shortcuts restored
 bash save.sh      # copy your tuned OmniWM / AltTab / Stats settings into config/ (commit them)
 ```
@@ -45,12 +45,68 @@ moving the folder restart the agent (`bash install.sh`); localized or custom scr
 Log: `~/Library/Logs/clip-bridge.log`. Tests (they use a private pasteboard, never the real clipboard):
 `bash config/clip-bridge/test.sh`. If macOS asks to let clip-bridge paste from other apps, allow it.
 
+## Roundel — ⌥Tab shows every window as a wheel (2026-12-12)
+Hold ⌥ and press Tab: every window is one slice of a wheel, the most recent first. Two Chrome windows are two slices;
+windows on other desktops, minimized windows and those of hidden apps are there too, and apps with no open window
+come last (Finder only when it has a window). The middle shows the chosen window's picture. Let go of ⌥ to switch to
+it. A quick ⌥Tab (⌥ already up when the wheel would show) switches to the previous window at once. ⌘Tab stays
+AltTab's. `install.sh` builds [`config/roundel/`](config/roundel/) into `~/Applications/Roundel.app` and starts it as
+a LaunchAgent (`com.mac-dotfiles.roundel`). Between ⌥Tabs it only waits for macOS's events; nothing polls.
+Every decision: [`.claude/plans/roundel-mac-2026-12-12.md`](.claude/plans/roundel-mac-2026-12-12.md).
+
+| While ⌥ is held | |
+|---|---|
+| Tab or → · ⇧Tab or ← | next · previous window (after the 12th, the next page) |
+| 1…9 | choose that slice of the page |
+| the mouse | once it moves, its direction from the middle chooses; a click switches |
+| let go of ⌥ · Space | switch to the chosen window |
+| Esc | close the wheel and switch nowhere |
+| W · M · F | the chosen window: close · minimize or bring back · full screen on or off |
+| Q · H | its app: quit · hide or show |
+
+After W, M, F, Q or H the wheel stays open, so you can go on. Keys count by their place on the keyboard, so the
+Russian layout works the same.
+
+**Permissions** (System Settings › Privacy & Security), both for `~/Applications/Roundel.app`:
+- **Device Control and Data Access** (Accessibility on older macOS) — the keys and the windows. While it is missing,
+  Roundel asks for it once each time it starts.
+- **Screen & System Audio Recording** — the window pictures. Roundel never asks for it: if it is not in the list, add
+  it with **+**. Without it the middle shows the app's icon.
+
+While one is missing, a warning triangle shows in the menu bar; a click opens the list of the first one missing. If
+the pictures do not show after you allow it, restart Roundel:
+`launchctl kickstart -k gui/$(id -u)/com.mac-dotfiles.roundel`.
+
+**The certificate.** `build.sh` signs Roundel with the keychain identity "Roundel Local Signing" when there is one, so
+a rebuild keeps both permissions. The first build signed with it may show a keychain dialog for `codesign`: type the
+login password and click **Always Allow**, once. Without the certificate (a new Mac) Roundel is signed ad-hoc: macOS
+then takes every rebuild for a new app, and both permissions must be given again (in each list remove Roundel with
+**−** and add it with **+**). To make the certificate, once: Keychain Access › Certificate Assistant › Create a
+Certificate…, name `Roundel Local Signing`, Identity Type *Self-Signed Root*, Certificate Type *Code Signing*, Create.
+Then `bash install.sh` builds once more, signed with it, and the permissions are given once more; after that they
+stay.
+
+`install.sh` rebuilds Roundel only when its sources changed (`build.sh --check` compares the hash sealed in the
+bundle), so a run that changed nothing keeps the bundle and its permissions; every run restarts it. A rebuild goes
+into `Roundel.app.new` first, and the old bundle moves to a temp folder only when the new one is ready.
+Log: `~/Library/Logs/roundel.log` (each ⌥Tab, key and switch, with times; never a window title).
+Quit until the next login: `launchctl bootout gui/$(id -u)/com.mac-dotfiles.roundel` (`bash install.sh` starts it
+again). `restore.sh` removes the LaunchAgent and clears both permissions; `~/Applications/Roundel.app`, the log and
+the certificate stay: move the app to the Trash and delete the certificate in Keychain Access yourself.
+Tests: `bash config/roundel/test.sh` (it never starts the app).
+
+**OmniWM** is off since 2026-10-08, and `install.sh` no longer starts it (2026-12-12). Its saved settings
+([`config/omniwm/settings.toml`](config/omniwm/settings.toml)) bind ⌥Tab and ⌥1…9: started again, OmniWM clashes with
+Roundel on those keys.
+
 ## Shortcuts (⌥ = Option)
 Every OmniWM key is in [`config/omniwm/shortcuts.txt`](config/omniwm/shortcuts.txt) — ⌥ A shows it as a pop-up.
+OmniWM is off since 2026-10-08: its rows work only while it runs, and then its ⌥ Tab and ⌥ 1…9 clash with Roundel.
 
 | Keys | Action |
 |---|---|
 | ⌘Tab | AltTab: every window, with previews (set once in AltTab › Controls: Shortcut 1 hold **⌘**; delete Shortcut 2) |
+| ⌥Tab | Roundel: every window as a wheel — hold ⌥ to choose, let go to switch (see Roundel above) |
 | ⌥ A · ⌥⇧ A | show / hide the cheat sheet (scratchpad 3) · put a window there |
 | ⌥ ← / → · 3 fingers ← / → | next window — the row slides sideways and loops |
 | ⌥ 1…9 · ⌥⇧ 1…9 · 3 fingers ↑ / ↓ | go to workspace · send the window there · next / previous workspace |
@@ -59,7 +115,7 @@ Every OmniWM key is in [`config/omniwm/shortcuts.txt`](config/omniwm/shortcuts.t
 | ⌥ . · ⌥⇧ F · ⌥⇧ B | column width ⅓ → ½ → ⅔ · full width · equal sizes |
 | ⌥ S / ⌥ D · ⌥⇧ S / ⌥⇧ D | show / hide scratchpad 1 / 2 (Telegram lives in 1) · put a window there |
 | ⌥⇧ O · 4 fingers ↑ | Overview of all windows |
-| ⌥ Return · ⌥ Tab | fullscreen (OmniWM) · previous window |
+| ⌥ Return · ⌥ Tab | fullscreen (OmniWM) · previous window (OmniWM's; clashes with Roundel) |
 | ⌥⇧ L | switch this workspace between Niri and Dwindle (Hyprland-style splits) |
 | ⌃⌥ Space | OmniWM command palette |
 | ⌥ ` | Quake drop-down terminal — OmniWM's default; the ` key is missing on this Russian/ISO keyboard |

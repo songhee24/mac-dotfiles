@@ -1,5 +1,7 @@
 #!/bin/bash
-# Builds Roundel.app from config/roundel (2026-12-12, S3). Usage: bash config/roundel/build.sh <out.app>
+# Builds Roundel.app from config/roundel (2026-12-12, S3). Usage:
+#   bash config/roundel/build.sh <out.app>           builds <out.app>, unless it is current (below)
+#   bash config/roundel/build.sh --check <app>       builds nothing; says whether <app> is current (2026-12-12, S8)
 #   - Sources/Core + Sources/App become Contents/MacOS/Roundel; Info.plist becomes Contents/Info.plist.
 #   - Signs with the keychain identity "Roundel Local Signing" when `security find-identity -p codesigning` lists it,
 #     else ad-hoc (decision 11). Not with -v: the identity is self-signed, so macOS calls it not trusted
@@ -7,6 +9,9 @@
 #   - Builds only when something changed. Contents/Resources/source-hash holds the hash of the sources, Info.plist,
 #     this script and the signer; a bundle with the same hash and a valid signature is left as it is and the script
 #     says "unchanged", so an install that changed nothing keeps the permissions macOS gave the bundle.
+#   - --check answers that same question and stops: exit 0 and "unchanged: <app>", or exit 1 and "needs a build:
+#     <app>". install.sh asks it about ~/Applications/Roundel.app and builds into Roundel.app.new only on a no, so a
+#     failed build never touches the installed bundle (2026-12-12, S8).
 # Nothing is deleted: the compiler writes into a temp folder, which macOS empties by itself.
 set -euo pipefail
 
@@ -14,7 +19,12 @@ ROUNDEL_DIR="$(cd "$(dirname "$0")" && pwd)"
 CLT=/Library/Developer/CommandLineTools
 # ROUNDEL_SIGNING_IDENTITY is for test.sh only: a name that is not in the keychain makes it check the ad-hoc path.
 SIGNING_IDENTITY="${ROUNDEL_SIGNING_IDENTITY:-Roundel Local Signing}"
-APP="${1:?usage: bash build.sh <out.app>}"
+CHECK_ONLY=no
+if [ "${1:-}" = --check ]; then
+    CHECK_ONLY=yes
+    shift
+fi
+APP="${1:?usage: bash build.sh [--check] <out.app>}"
 
 # Read whole before grep looks at it: `security … | grep -q` fails under pipefail whenever grep stops reading early
 # and security dies of SIGPIPE (2026-12-12, S3 review L1).
@@ -43,6 +53,10 @@ HASH_FILE="$APP/Contents/Resources/source-hash"
 if [ "$(cat "$HASH_FILE" 2> /dev/null)" = "$HASH" ] && codesign --verify --strict "$APP" 2> /dev/null; then
     echo "unchanged: $APP"
     exit 0
+fi
+if [ "$CHECK_ONLY" = yes ]; then
+    echo "needs a build: $APP"
+    exit 1
 fi
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/roundel-build.XXXXXX")"

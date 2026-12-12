@@ -1,7 +1,8 @@
 #!/bin/bash
 # Roundel's test gate: builds Sources/Core + Tests into one program and runs it, then builds Roundel.app with
 # build.sh and checks the bundle (2026-12-12, S3). The app is never started here. Since S5's review (2026-12-12) it
-# also typechecks the look-check renderer, tools/render-wheel.
+# also typechecks the look-check renderer, tools/render-wheel. Since S8 (2026-12-12) it also takes install.sh's
+# build steps in its temp folder; install.sh itself is never run here.
 # The exit code is the result (0 = every test and check passed). Usage: bash config/roundel/test.sh
 #
 # 2026-12-12: the tests use Swift Testing. The Command Line Tools ship it (XCTest they do not), but outside
@@ -97,11 +98,12 @@ requirement_names_the_certificate() {
     requirement=$(codesign -d -r- "$APP" 2>&1)
     grep -q 'certificate leaf = H"' <<< "$requirement"
 }
-second_build_is_unchanged() {
-    local binary_before binary_after report
-    binary_before=$(shasum -a 256 < "$APP/Contents/MacOS/Roundel")
-    report=$(bash "$ROUNDEL_DIR/build.sh" "$APP")
-    binary_after=$(shasum -a 256 < "$APP/Contents/MacOS/Roundel")
+# 2026-12-12 (S8): takes the bundle, so install.sh's steps below check their moved bundle the same way (← it read $APP).
+second_build_is_unchanged() { # second_build_is_unchanged <app>
+    local app=$1 binary_before binary_after report
+    binary_before=$(shasum -a 256 < "$app/Contents/MacOS/Roundel")
+    report=$(bash "$ROUNDEL_DIR/build.sh" "$app")
+    binary_after=$(shasum -a 256 < "$app/Contents/MacOS/Roundel")
     [[ $report == unchanged* ]] && [ "$binary_before" = "$binary_after" ]
 }
 
@@ -121,7 +123,7 @@ else
     bundle_check "no \"$SIGNING_IDENTITY\" in the keychain: signed ad-hoc" signature_says "Signature=adhoc"
 fi
 bundle_check "the source hash is in the bundle" [ -s "$APP/Contents/Resources/source-hash" ]
-bundle_check "a second build.sh says unchanged and leaves the program as it was" second_build_is_unchanged
+bundle_check "a second build.sh says unchanged and leaves the program as it was" second_build_is_unchanged "$APP"
 
 # The ad-hoc path, which a Mac without the identity takes (a fresh one): ROUNDEL_SIGNING_IDENTITY, for test.sh only,
 # names an identity that is not in the keychain.
@@ -135,6 +137,33 @@ build_without_the_identity_is_signed_adhoc() {
     grep -qxF "Signature=adhoc" <<< "$details"
 }
 bundle_check "with no signing identity in the keychain, build.sh signs ad-hoc" build_without_the_identity_is_signed_adhoc
+
+# --- install.sh's steps (2026-12-12, S8) --------------------------------------------------------------------------
+# install.sh asks `build.sh --check` whether ~/Applications/Roundel.app is current, builds into Roundel.app.new only
+# when it is not, and moves the new bundle into place. These checks take the same steps in a folder that stands for
+# ~/Applications: a second install must find the moved bundle current and leave it, and its permissions, alone.
+INSTALLED_APP="$BUILD_DIR/Applications/Roundel.app"
+answers() { # answers <exit code> <answer> <app>: `build.sh --check <app>` exits so and its line starts "<answer>: "
+    local report status=0
+    report=$(bash "$ROUNDEL_DIR/build.sh" --check "$3") || status=$?
+    [ "$status" -eq "$1" ] && [[ $report == "$2: "* ]]
+}
+
+echo "install.sh's steps (into $BUILD_DIR/Applications, which stands for ~/Applications)"
+bundle_check "--check on a missing bundle: it needs a build" answers 1 "needs a build" "$INSTALLED_APP"
+bundle_check "--check builds nothing" [ ! -e "$INSTALLED_APP" ]
+mkdir -p "$BUILD_DIR/Applications"
+bundle_check "build.sh builds Roundel.app.new" bash "$ROUNDEL_DIR/build.sh" "$INSTALLED_APP.new"
+# install.sh's move. There is no old bundle here, as on a first install.
+if [ -d "$INSTALLED_APP.new" ]; then mv "$INSTALLED_APP.new" "$INSTALLED_APP"; fi
+bundle_check "moved to Roundel.app, it is current: --check says unchanged" answers 0 unchanged "$INSTALLED_APP"
+bundle_check "then a second build.sh says unchanged and leaves the program as it was" \
+    second_build_is_unchanged "$INSTALLED_APP"
+# What a change to the sources looks like to --check: the hash sealed in the bundle is not the sources' hash.
+echo outdated > "$INSTALLED_APP/Contents/Resources/source-hash"
+bundle_check "--check on an outdated bundle: it needs a build" answers 1 "needs a build" "$INSTALLED_APP"
+bundle_check "--check leaves an outdated bundle as it was" \
+    [ "$(cat "$INSTALLED_APP/Contents/Resources/source-hash")" = outdated ]
 
 if [ "$bundle_failures" -ne 0 ]; then
     echo "FAIL: $bundle_failures bundle check(s), bundle: $APP" >&2
