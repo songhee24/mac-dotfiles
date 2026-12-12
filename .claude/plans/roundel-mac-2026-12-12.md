@@ -2,9 +2,10 @@
 
 # Roundel for Mac: Alt+Tab as a wheel (2026-12-12)
 
-**Finish line:** after `bash install.sh`, holding ⌥ and pressing Tab opens the A2 wheel with one slice per window
+**Finish line:** after `bash install.sh`, holding ⌘ and pressing Tab opens the A2 wheel with one slice per window
 (two Chrome windows = two slices; windows from BOTH desktops), recent first. Tab / ⇧Tab / mouse / 1–9 / click pick,
-releasing ⌥ switches, Esc cancels. W M Q H F act on the chosen window as in AltTab. AltTab still works on ⌘Tab. Roundel
+releasing ⌘ switches, Esc cancels. W M Q H F act on the chosen window as in AltTab. macOS's own ⌘Tab switcher stays
+hidden while Roundel runs (← 2026-12-12 afternoon: ⌥Tab, with AltTab on ⌘Tab; decision 58). Roundel
 sits at 0.0 % CPU when idle (`ps -o %cpu=` after 60 s). `bash config/roundel/test.sh` exits 0. Each slice has had a
 separate review (← 2026-12-12: said "Fable review"; reviewers are Opus agents since D26). `restore.sh` removes it.
 
@@ -581,6 +582,30 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
       - UNCONFIRMED on 27: the assistant's pages after the override.
     - LOW-3: restore.sh says when `tccutil reset` did not clear Roundel's permissions ("remove Roundel with − in both
       lists"), and the README says the same.
+58. (2026-12-12 ~14:00, Akara at the first live test: "can you change shorcut to command + tab and hide built in tab
+    siwtcher ? as altTab app did ?") The wheel opens on ⌘Tab, and macOS's own switcher is off while Roundel can open the
+    wheel. Every line above and below that says ⌥ as the held key, or "⌘Tab still opens AltTab", is from before this.
+    - macOS's own ⌘Tab and ⌘⇧Tab are its system hotkeys 1 and 2. `SLSSetSymbolicHotKeyEnabled` turns them off and on
+      (measured on 27.0.1: status 0, and they stay off after the process that did it has ended).
+    - ⌘Tab is never dead: macOS's switcher goes on again when Accessibility is missing, and on SIGTERM (`launchctl
+      bootout`: install.sh, restore.sh). After a crash launchd starts Roundel again, and it claims ⌘Tab.
+    - One place names the held key (`HoldKey`, Core); one small type says who answers ⌘Tab (`CommandTabOwner`, Core).
+    - AltTab registers ⌘Tab as a shared key (read in its source, `KeyboardEvents.swift`), Roundel as an exclusive one.
+      A probe on an unused key: exclusive after shared gets status 0, and Apple's header says the shared one is then
+      silent. So Roundel answers also while AltTab runs (UNCONFIRMED with the real AltTab). install.sh no longer
+      starts AltTab; its start at login is his to turn off.
+    - Reversible: the three values in `HoldKey.swift`, `claimCommandTab` without the system-hotkey calls, AltTab back in
+      install.sh's loop.
+59. (2026-12-12 ~14:30, found while checking what else ⌘ changes) Two fixes that the held ⌘ needs:
+    - The key tap moved from the session point to the HID point, where the keyboard's events enter macOS. A read of
+      macOS's system hotkeys on his Mac shows ⌘Esc (73 and 260), ⌘Space (64, Spotlight) and ⌘M (233) on, and Esc,
+      Space and M are keys of the wheel. AltTab's source and its report #5585 say a session tap hears ⌘Esc only after
+      the Game Overlay took it, and a HID tap hears it first. For Space and M the order at the session point is
+      UNCONFIRMED; at the HID point it no longer matters.
+    - A ⌘Tab that Carbon reports on an open wheel counts as Tab. The first live run settled decision 28's table on row
+      (i): 26 Tabs gave 26 `tab` lines and no `hotkey: dropped`. Row (iii) is the password field: macOS hides key
+      presses from every tap there, but not the change of ⌘ (AltTab's source), so Tab comes by the hotkey, and the
+      release by the tap. Known limit, in the README: Esc, digits and the letter keys do nothing to the wheel there.
 
 ## Slices (one PR each, in order; briefs in `.claude/plans/roundel/`)
 - S1 core-wheel: slice geometry + paging + the test harness — gate `bash config/roundel/test.sh`
@@ -800,6 +825,18 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     `bash restore.sh` itself also uninstalls OmniWM, AltTab and Stats with their data (brew --zap), so it is no
     test run for Roundel. After it: no agent, Roundel in neither list, and the app, the log and the certificate still
     there; `bash install.sh` brings it back.
+- S9 cmd-tab: the wheel on ⌘Tab, macOS's own switcher hidden (decisions 58, 59) — gate + build + live key check.
+  On `feat/roundel-cmd-tab` (2026-12-12). The live gate, each line with its log lines:
+  - The start lines: `hotkey ⌘Tab: registered`, `macOS's own ⌘Tab switcher: turned off`, and `key tap: made` (macOS
+    lets Roundel have a tap at the HID point).
+  - ⌘Tab opens the wheel, and macOS's own switcher never shows.
+  - On the open wheel: Esc closes it and no Game Overlay shows; Space switches and no Spotlight shows; M minimizes the
+    chosen window.
+  - In a password field: each ⌘Tab gives a `hotkey: on an open wheel, so it is a Tab` line and steps once, and letting
+    go of ⌘ switches.
+  - After `launchctl bootout` macOS's own switcher answers ⌘Tab again; after `bash install.sh` the wheel does.
+  - At the next login, with AltTab started by its own agent too: the wheel answers (decision 58's UNCONFIRMED point).
+  - Both permissions hold after this rebuild (decision 17's open point).
 
 ## Risks
 - Focusing a window on the other desktop needs private SkyLight calls; S4 proves it live (fallback: activate the app and

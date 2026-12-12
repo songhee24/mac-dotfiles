@@ -55,17 +55,17 @@ final class Switcher {
             return
         }
 
-        // 2. An open wheel: its key tap is the one source of keys, so the hotkey is dropped, before any window list
-        //    is made. Decision 28's table says when this becomes a `.tab`; the times let the live check decide.
+        // 2. An open wheel: a Tab its key tap did not hear, so it counts as one (decision 59). While a password field
+        //    is focused, macOS hides key presses from every tap, and Tab works only this way.
+        //    ← 2026-12-12: it was dropped until the live check settled decision 28's table (row i: the tap heard all
+        //    26 Tabs, and Carbon reported none of them, so no Tab counts twice).
         guard !state.isOpen else {
-            log("hotkey: dropped on an open wheel; "
+            log("hotkey: on an open wheel, so it is a Tab; "
                 + Self.describe(pressedAt: pressedAt, handledAt: GetCurrentEventTime(), tapOnSince: keyTap.onSince))
-            // 2026-12-12 (S3 re-check F3b): a tap whose port macOS has made invalid hears nothing, so the open wheel
-            // would stay open and drop every ⌘Tab from now on. It closes without switching instead.
-            if !keyTap.portIsValid {
-                log("hotkey: the key tap is gone, so the open wheel closes")
-                send(.escape)
-            }
+            // 2026-12-12 (S3 re-check F3b): a tap whose port macOS has made invalid does not hear ⌘ released either,
+            // so the open wheel closes without switching.
+            if !keyTap.portIsValid { log("hotkey: the key tap is gone, so the open wheel closes") }
+            send(keyTap.portIsValid ? .tab : .escape)
             return
         }
 

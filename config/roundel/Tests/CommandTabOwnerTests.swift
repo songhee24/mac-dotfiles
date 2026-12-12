@@ -15,7 +15,7 @@ import Testing
 
     @Test(arguments: [true, false])
     func anotherAppThatHoldsCommandTabKeepsIt(accessibilityIsGranted: Bool) {
-        // AltTab holding ⌘Tab has turned macOS's switcher off for itself; Roundel must not turn it on under it.
+        // Such a switcher has turned macOS's own one off for itself; Roundel must not turn it on under it.
         #expect(
             CommandTabOwner(roundelHoldsHotkey: false, accessibilityIsGranted: accessibilityIsGranted) == .anotherApp
         )

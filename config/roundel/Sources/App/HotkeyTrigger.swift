@@ -20,7 +20,7 @@ final class HotkeyTrigger {
     /// the clock KeyTap.onSince uses too.
     var onPress: @MainActor (_ pressedAt: TimeInterval) -> Void = { _ in }
 
-    /// nil while another app holds ⌘Tab.
+    /// nil while another app holds ⌘Tab for itself alone.
     private var hotkey: EventHotKeyRef?
     private var appQuitObserver: NSObjectProtocol?
     private var terminationSignal: DispatchSourceSignal?
@@ -31,8 +31,8 @@ final class HotkeyTrigger {
     func start() {
         hearPresses()
         claimCommandTab()
-        // Any app that quits may be a switcher that held ⌘Tab, or that turned macOS's own switcher on as it left
-        // (AltTab does both), so ⌘Tab is claimed again then.
+        // Any app that quits may be a switcher that turned macOS's own one on again as it left (AltTab does), or that
+        // held ⌘Tab for itself alone, so ⌘Tab is claimed again then.
         appQuitObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -58,8 +58,9 @@ final class HotkeyTrigger {
     }
 
     private func register() {
-        // Exclusive (S3 review L3): if another app already holds ⌘Tab exclusively, macOS says so now (-9878) instead
-        // of both apps hearing it.
+        // Exclusive (S3 review L3): only Roundel hears ⌘Tab then, also while an app that shares the key runs, as
+        // AltTab does (CarbonEvents.h: a shared key is silent while another app holds it exclusively). If another app
+        // already holds it exclusively, macOS says so now (-9878).
         let status = RegisterEventHotKey(
             UInt32(kVK_Tab), HoldKey.carbonModifier, EventHotKeyID(signature: Self.hotkeySignature, id: 1),
             GetApplicationEventTarget(), UInt32(kEventHotKeyExclusive), &hotkey

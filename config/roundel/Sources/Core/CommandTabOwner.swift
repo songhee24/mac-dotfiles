@@ -7,7 +7,7 @@ enum CommandTabOwner: Equatable {
     case roundel
     /// Roundel cannot open the wheel, so macOS's switcher is on.
     case macOS
-    /// Another switcher (AltTab) holds the hotkey. How it deals with macOS's switcher is its own affair.
+    /// Another app holds ⌘Tab for itself alone. How it deals with macOS's switcher is its own affair.
     case anotherApp
 
     init(roundelHoldsHotkey: Bool, accessibilityIsGranted: Bool) {

@@ -66,7 +66,8 @@ Every decision: [`.claude/plans/roundel-mac-2026-12-12.md`](.claude/plans/rounde
 | Q · H | its app: quit · hide or show |
 
 After W, M, F, Q or H the wheel stays open, so you can go on. Keys count by their place on the keyboard, so the
-Russian layout works the same.
+Russian layout works the same. While a password field is focused, macOS hides the other keys from Roundel: only ⌘Tab
+(once more for the next window), the mouse and letting go of ⌘ work there.
 
 **Permissions** (System Settings › Privacy & Security), both for `~/Applications/Roundel.app`:
 - **Device Control and Data Access** (Accessibility on older macOS) — the keys and the windows. While it is missing,
@@ -101,9 +102,10 @@ Roundel with **−** in both lists); `~/Applications/Roundel.app`, the log and t
 the Trash and delete the certificate in Keychain Access yourself.
 Tests: `bash config/roundel/test.sh` (it never starts the app).
 
-**AltTab** wants ⌘Tab too, and only one app can hold it, so `install.sh` installs AltTab without starting it
-(2026-12-12). When AltTab runs, quit it and turn off its *Start at login*; Roundel then takes ⌘Tab by itself. To go
-back to AltTab, quit Roundel (above) and open AltTab.
+**AltTab** uses ⌘Tab too. Roundel claims the key for itself alone, so AltTab does not hear it while Roundel runs, and
+`install.sh` installs AltTab without starting it (2026-12-12); its *Start at login* can go off. To go back to AltTab,
+quit Roundel (above) and open AltTab.
+
 **OmniWM** is off since 2026-10-08, and `install.sh` no longer starts it (2026-12-12).
 
 ## Shortcuts (⌥ = Option)

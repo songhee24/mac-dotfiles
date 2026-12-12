@@ -25,7 +25,7 @@ final class KeyTap {
     /// Whether macOS still has the tap: a tap whose port it has made invalid hears nothing (S3 re-check F3b).
     var portIsValid: Bool { tap.map { CFMachPortIsValid($0) } ?? false }
 
-    /// Whether ⌘ is held now, as the login session sees it: the same state the tap's events carry.
+    /// Whether ⌘ is held now, as the login session sees it.
     static func holdKeyIsDown() -> Bool {
         CGEventSource.flagsState(.combinedSessionState).contains(HoldKey.eventFlag)
     }
@@ -42,8 +42,11 @@ final class KeyTap {
 
         let keyEvents: [CGEventType] = [.keyDown, .keyUp, .flagsChanged]
         let mask = keyEvents.reduce(CGEventMask(0)) { $0 | CGEventMask(1) << $1.rawValue }
+        // Where the keyboard's events enter macOS, before its own shortcuts (decision 59): ⌘Esc (the Game Overlay),
+        // ⌘Space (Spotlight) and ⌘M are macOS's, and all three are keys of the wheel.
+        // ← 2026-12-12: `.cgSessionEventTap`, which came early enough while the held key was ⌥.
         guard let newTap = CGEvent.tapCreate(
-            tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: mask,
+            tap: .cghidEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: mask,
             callback: { _, type, event, userInfo in
                 // The tap's run-loop source is on the main run loop, so this runs on the main thread.
                 guard let userInfo else { return Unmanaged.passUnretained(event) }
