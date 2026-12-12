@@ -327,7 +327,9 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
   - The focus calls work: no `private call … not found` and no `the private SkyLight calls did not work` line; if one
     shows, the fallback is in use, and it is written here (decision 34).
 - S5 wheel: the A2 ring, mouse, click, 1–9, pages — gate + live look check against the prototype
-  (2026-12-12: built; native render saved; live look check open. The live-check commit ticks this line. On
+  (2026-12-12: merged as PR #6, SQUASHED into main 790da7b so the review renders never entered main's history;
+  the renders are on branch `prototype/roundel-wheel` (fad1bf8). Live look check open.
+  Built; native render saved. The live-check commit ticks this line. On
   `feat/roundel-s5-wheel`, first the S4 re-check fixes (LOW-1 test, LOW-2 and LOW-3 wording, MEDIUM-1 marks), then the
   slice. The away-mode gate (decision 37), twice: 145 tests in 25 suites pass. 9 of the 11 bundle checks pass; only the
   two identity checks fail. Roundel.app was built ad-hoc and never started. Decisions 39–40. Review round, the same
