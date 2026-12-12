@@ -691,8 +691,8 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     - Core's `WindowPictures` (← `PreviewRequests`): a wheel that opens takes one still of every window on its list, all at
       once, the second page's too. The last pictures stay in memory, so the next wheel shows them at once, and each new
       still replaces its own in place. An older still never replaces a newer one; a blank or failed one changes nothing;
-      a minimized window keeps the picture it had. A picture is let go when its window is closed, and all of them when
-      Screen Recording is taken away.
+      a minimized window keeps the picture it had. The next wheel after a window was closed lets its picture go, and all
+      of them when Screen Recording was taken away.
     - The centre shows the same still, larger. A window without one shows its app's icon there at once (← decision 42: the
       last window's picture stayed, under the new window's name).
     - Measured with a test tool that has the permission, on 7 windows and a busy Mac: 130 to 250 ms for all stills at once,
@@ -747,6 +747,15 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
       review of decision 66 found it); one shadow is blurred once now, and the pixels differ by 10 of 255 at most.
     - The centre keeps S6's card on purpose, not the mockup's: round corners of 8 pt, .95 opaque, the app's icon in its
       corner.
+70. (2026-12-12 ~19:15, the review of decisions 66 and 67: a separate Opus review, "merge-ready": 1 MEDIUM, 7 LOW)
+    - MEDIUM-1, the icon's shadow, is in decision 69.
+    - LOW-1, 2: a still that comes back after Screen Recording was taken away is not kept, and a test holds that a wheel
+      never takes a window twice after its stills came back.
+    - LOW-7: `test.sh` checks that the LaunchAgent's label in `install.sh` is the bundle id; a Roundel started under any
+      other name ends at once (decision 67).
+    - LOW-5: a still that never comes back leaves its wheel without the `preview: N stills` line, and that is the sign.
+    - LOW-4, accepted: after M, an app that answers later than 250 ms still loses its slice until the list is read again,
+      and one app that hangs holds the wheel's keys for 250 ms at each action key.
 
 ## Slices (one PR each, in order; briefs in `.claude/plans/roundel/`)
 - S1 core-wheel: slice geometry + paging + the test harness — gate `bash config/roundel/test.sh`

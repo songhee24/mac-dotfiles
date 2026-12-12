@@ -49,8 +49,9 @@ Log: `~/Library/Logs/clip-bridge.log`. Tests (they use a private pasteboard, nev
 Hold ⌘ and press Tab: every window is one slice of a wheel, the most recent first. Two Chrome windows are two slices;
 windows on other desktops, minimized windows and those of hidden apps are there too, and apps with no open window
 come last (Finder only when it has a window). Each slice shows a small picture of its window, taken as the wheel
-opens, and the middle shows the chosen one larger. Let go of ⌘ to switch to it. A quick ⌘Tab (⌘ already up when the wheel would show) switches to the previous window at once. macOS's own ⌘Tab
-switcher is off while Roundel runs, and comes back when Roundel is stopped or has no Device Control permission.
+opens, and the middle shows the chosen one larger. Let go of ⌘ to switch to it. A quick ⌘Tab (⌘ already up when the
+wheel would show) switches to the previous window at once. macOS's own ⌘Tab switcher is off while Roundel runs, and
+comes back when Roundel is stopped or has no Device Control permission.
 `install.sh` builds [`config/roundel/`](config/roundel/) into `~/Applications/Roundel.app` and starts it as
 a LaunchAgent (`com.mac-dotfiles.roundel`). Between ⌘Tabs it only waits for macOS's events; nothing polls.
 Every decision: [`.claude/plans/roundel-mac-2026-12-12.md`](.claude/plans/roundel-mac-2026-12-12.md).
@@ -76,7 +77,7 @@ the mouse and letting go of ⌘ work there. W and Q then reach the app in front,
   Roundel asks for it once each time it starts.
 - **Screen & System Audio Recording** — the window pictures. Click Roundel's triangle in the menu bar, then turn
   Roundel on in the list. Without it the wheel shows the apps' icons. The pictures stay in Roundel's memory, for the
-  next wheel, until their window is closed; they are never written to disk.
+  next wheel; the first wheel after a window was closed lets its picture go. They are never written to disk.
 
 While one is missing, a warning triangle shows in the menu bar; a click opens the list of the first one missing. When
 macOS then offers to quit and reopen Roundel, both answers are fine. If the pictures still do not show, restart Roundel:
@@ -100,9 +101,10 @@ the bundle and its permissions; every run restarts it. A rebuild goes into `Roun
 bundle moves to a temp folder only when the new one is ready.
 Log: `~/Library/Logs/roundel.log` (each ⌘Tab, key and switch, with times; never a window title).
 Quit until the next login: `launchctl bootout gui/$(id -u)/com.mac-dotfiles.roundel` (`bash install.sh` starts it
-again; opening the app yourself does nothing, as only its LaunchAgent runs it). `restore.sh` removes the LaunchAgent and clears both permissions (when it says they were not cleared, remove
-Roundel with **−** in both lists); `~/Applications/Roundel.app`, the log and the certificate stay: move the app to
-the Trash and delete the certificate in Keychain Access yourself.
+again; opening the app yourself does nothing, as only its LaunchAgent runs it). `restore.sh` removes the LaunchAgent
+and clears both permissions (when it says they were not cleared, remove Roundel with **−** in both lists);
+`~/Applications/Roundel.app`, the log and the certificate stay: move the app to the Trash and delete the certificate in
+Keychain Access yourself.
 Tests: `bash config/roundel/test.sh` (it never starts the app).
 
 **AltTab** answers ⌘Tab too, so run only one of the two: with both running, both open. `install.sh` installs AltTab

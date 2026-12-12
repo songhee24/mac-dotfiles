@@ -62,6 +62,13 @@ private func openWithPictures(_ windows: [WindowEntry], named name: String = "pi
 
         #expect(refreshed.state.refreshed(with: [window(10), window(11)]).take.isEmpty)
     }
+
+    @Test func theSameHoldsAfterTheStillsHaveComeBack() {
+        let answered = openWithPictures(windows(3))
+
+        #expect(answered.refreshed(with: windows(3)).take.isEmpty)
+        #expect(answered.refreshed(with: windows(4)).take.map(\.windowID) == [4])
+    }
 }
 
 @Suite struct ThePictureAWindowShows {
@@ -152,5 +159,14 @@ private func openWithPictures(_ windows: [WindowEntry], named name: String = "pi
 
         #expect(revoked.state.picture(of: 1) == nil)
         #expect(revoked.state.picture(of: 2) == nil)
+    }
+
+    @Test func aStillThatComesBackAfterScreenRecordingWasTakenAwayIsNotKept() throws {
+        let opened = open([window(10)])
+        let revoked = open([window(10)], after: opened.state, screenRecording: false)
+
+        let late = revoked.state.answered(try #require(opened.take.first), with: "picture of 10")
+
+        #expect(late.picture(of: 10) == nil)
     }
 }

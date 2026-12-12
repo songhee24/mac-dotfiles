@@ -11,9 +11,9 @@ import ScreenCaptureKit
 /// pictures stay in memory for the next wheel. They are never written to disk and never logged: a log line has window
 /// ids and times.
 ///
-/// Swift 6 (2026-12-12): everything here runs on the main actor. ScreenCaptureKit's async calls are made from it and
-/// resume on it, so its objects never cross threads in Roundel's code; the compiler's data-race pass accepts this
-/// (checked with `-emit-sil`, which `-typecheck` alone does not run).
+/// Swift 6 (2026-12-12): everything here but the permission check runs on the main actor. ScreenCaptureKit's async calls
+/// are made from it and resume on it, so its objects never cross threads in Roundel's code; the compiler's data-race pass
+/// accepts this (checked with `-emit-sil`, which `-typecheck` alone does not run).
 ///
 /// (← S6: one still at a time, of the chosen window, with a deadline, because a still that never came back would have
 /// held the next one: `git show 15bcd19:config/roundel/Sources/App/WindowPreview.swift`. Now no still waits for another:
@@ -80,6 +80,7 @@ final class WindowPreviews {
                 }
             }
             for still in stills { await still.value }
+            // A wheel without this line in the log had a still that never came back.
             log("preview: \(requests.count) stills in \(Self.milliseconds(since: started)) ms, \(listed) ms of it "
                 + "ScreenCaptureKit's list of \(windows.count) windows")
         }

@@ -110,6 +110,9 @@ second_build_is_unchanged() { # second_build_is_unchanged <app>
 echo "Roundel.app (build.sh into $APP)"
 bundle_check "build.sh builds the bundle" bash "$ROUNDEL_DIR/build.sh" "$APP"
 bundle_check "the bundle id is com.mac-dotfiles.roundel" [ "$(plist_value CFBundleIdentifier)" = com.mac-dotfiles.roundel ]
+# A Roundel that was not started as the LaunchAgent of this name ends at once (main.swift, decision 67).
+bundle_check "install.sh's LaunchAgent has the bundle id as its label" \
+    grep -qxF "ROUNDEL_LABEL=$(plist_value CFBundleIdentifier)" "$ROUNDEL_DIR/../../install.sh"
 bundle_check "it is an agent app: no Dock icon, no menu bar (LSUIElement)" [ "$(plist_value LSUIElement)" = true ]
 bundle_check "the program is in the bundle" [ -x "$APP/Contents/MacOS/Roundel" ]
 bundle_check "the signature is valid (codesign --verify)" codesign --verify --strict "$APP"
