@@ -13,8 +13,9 @@ import ApplicationServices
 final class WindowCatalog {
     private let axReader = AXWindowReader()
 
-    /// The wheel's windows in the window server's front-to-back order; RecentOrder puts them in recent order.
-    func windows() -> [WindowEntry] {
+    /// The wheel's windows in the window server's front-to-back order; RecentOrder puts them in recent order. An app that
+    /// does not answer within `wait` is listed by what it said before.
+    func windows(within wait: DispatchTimeInterval = AXWindowReader.openingWait) -> [WindowEntry] {
         // 1. Every window the window server has, on every desktop. Read first (S4 review L1, decision 38): a window
         //    AX then lists that the server did not was opened in between, a real window, so the merge keeps it.
         let serverWindows = readServerWindows()
@@ -25,7 +26,7 @@ final class WindowCatalog {
         let apps = NSWorkspace.shared.runningApplications.map { RunningApp($0) }
         // 3. Their windows from AX: the ones on the desktop on screen, and the minimized ones.
         let (axWindows, lateApps) = axReader.windows(
-            of: apps.filter(WindowRules.listsWindows(of:)), serverWindows: serverWindows
+            of: apps.filter(WindowRules.listsWindows(of:)), serverWindows: serverWindows, within: wait
         )
         // 4. Merged by id. The two private lookups tell a window on another desktop from one the window server does
         //    not show (an app's overlay, a window closed to the menu bar).

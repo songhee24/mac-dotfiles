@@ -2,8 +2,9 @@ import AppKit
 import CoreText
 
 // What the wheel's views share for drawing (S5, 2026-12-12): colours written as the look spec writes them, a line of
-// text placed as SVG places it, and a window's still as a card (decision 66). Every view of the wheel draws in `draw(_:)` with Core Graphics, y growing upward,
-// so the offscreen renderer (tools/render-wheel) captures exactly what the screen shows.
+// text placed as SVG places it, and a window's still as a card (decision 66). Every view of the wheel draws in
+// `draw(_:)` with Core Graphics, y growing upward, so the offscreen renderer (tools/render-wheel) captures exactly what
+// the screen shows.
 
 extension NSColor {
     /// A colour as CSS writes it: `NSColor(rgb: 0x151b26, alpha: 0.92)` is the prototype's #151b26 at .92 (sRGB).

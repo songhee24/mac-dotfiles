@@ -110,6 +110,15 @@ private extension AppAnswers {
         #expect(answers.late == [chrome, terminal])
     }
 
+    @Test func anAnswerToAnOlderReadIsUsedButLeavesTheAppLate() {
+        // Terminal's answer to the second read comes in while the third read waits for its own.
+        let answers = bothAnswered.askingAgain().askingAgain()
+            .adding([told(21, by: terminal, title: "done")], from: terminal, toRead: 2)
+
+        #expect(answers.titles() == ["Inbox", "done"])
+        #expect(answers.late == [chrome, terminal])
+    }
+
     @Test func anOlderAnswerNeverReplacesANewerOne() {
         // The answer to the second read comes in after the one to the third.
         let answers = bothAnswered.askingAgain([terminal]).askingAgain([terminal])

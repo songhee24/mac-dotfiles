@@ -165,9 +165,24 @@ final class Permissions: NSObject {
         guard let first = missing.first else { return }
 
         log("permissions: opening the \(first.name) pane")
-        // macOS puts an app in this pane's list only once it has asked; then a switch is all that is left to turn on.
-        // ← 2026-12-12 (decision 65): never asked for, so Roundel had to be added with "+".
-        if first == .screenRecording { CGRequestScreenCaptureAccess() }
+        if first == .screenRecording { askForScreenRecording() }
         NSWorkspace.shared.open(first == .accessibility ? Self.accessibilityPane : Self.screenRecordingPane)
     }
+
+    /// macOS puts an app in this pane's list only once it has asked; then a switch is all that is left to turn on
+    /// (decision 65; ← never asked for, so Roundel had to be added with "+").
+    ///
+    /// A second Roundel that does only this (main.swift) asks, not this one (decision 67): a process that has asked gets
+    /// that first answer again until it ends, so this one would not see the grant, and the call may last as long as
+    /// macOS's dialog is open.
+    private func askForScreenRecording() {
+        guard let roundel = Bundle.main.executableURL else { return }
+        do {
+            try Process.run(roundel, arguments: [Self.askForScreenRecordingArgument])
+        } catch {
+            log("permissions: could not ask macOS for Screen Recording (\(error.localizedDescription))")
+        }
+    }
+
+    nonisolated static let askForScreenRecordingArgument = "--ask-for-screen-recording"
 }

@@ -78,8 +78,8 @@ the mouse and letting go of ⌘ work there. W and Q then reach the app in front,
   Roundel on in the list. Without it the wheel shows the apps' icons. The pictures stay in Roundel's memory, for the
   next wheel, until their window is closed; they are never written to disk.
 
-While one is missing, a warning triangle shows in the menu bar; a click opens the list of the first one missing. If
-the pictures do not show after you allow it, restart Roundel:
+While one is missing, a warning triangle shows in the menu bar; a click opens the list of the first one missing. When
+macOS then offers to quit and reopen Roundel, both answers are fine. If the pictures still do not show, restart Roundel:
 `launchctl kickstart -k gui/$(id -u)/com.mac-dotfiles.roundel`.
 
 **The certificate.** `build.sh` signs Roundel with the keychain identity "Roundel Local Signing" when there is one, so
@@ -100,7 +100,7 @@ the bundle and its permissions; every run restarts it. A rebuild goes into `Roun
 bundle moves to a temp folder only when the new one is ready.
 Log: `~/Library/Logs/roundel.log` (each ⌘Tab, key and switch, with times; never a window title).
 Quit until the next login: `launchctl bootout gui/$(id -u)/com.mac-dotfiles.roundel` (`bash install.sh` starts it
-again). `restore.sh` removes the LaunchAgent and clears both permissions (when it says they were not cleared, remove
+again; opening the app yourself does nothing, as only its LaunchAgent runs it). `restore.sh` removes the LaunchAgent and clears both permissions (when it says they were not cleared, remove
 Roundel with **−** in both lists); `~/Applications/Roundel.app`, the log and the certificate stay: move the app to
 the Trash and delete the certificate in Keychain Access yourself.
 Tests: `bash config/roundel/test.sh` (it never starts the app).

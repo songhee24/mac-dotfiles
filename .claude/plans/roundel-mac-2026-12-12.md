@@ -327,11 +327,11 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     - A click checks both again and opens the pane of the first one missing, Accessibility first.
     - Screen Recording is only checked with `CGPreflightScreenCaptureAccess`: at launch, on the Accessibility
       notification, on a click, and when a wheel opens. Since decision 45 the wheel's check reaches the item too. It
-      is never asked for: nothing calls `CGRequestScreenCaptureAccess`.
+      is never asked for: nothing calls `CGRequestScreenCaptureAccess`. (Since decision 65 a click on the item asks.)
     - The launch line says that without it the centre shows the app's icon.
     - UNCONFIRMED on macOS 27:
       - the pane URL `x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture`;
-      - whether Roundel is in that list without having asked (if not: "+" and `~/Applications/Roundel.app`);
+      - whether Roundel is in that list without having asked (it is not: decision 65);
       - whether a grant works without restarting Roundel (macOS used to ask to quit and reopen the app).
 44. (S6, 2026-12-12) Look choices, UNCONFIRMED until his live look check (render `native-wheel-s6.png`):
     - The card: the still keeps its window's shape. It is fitted into the prototype's 124 × 78 slot and centred, at
@@ -647,7 +647,8 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     | the new code | 12 of 12, both ways |
     - The element for the raise is the one the app gave while the window was on screen. For a window Roundel has not seen
       there yet, the app's elements are tried by their numbers (a tenth private call, `_AXUIElementCreateWithRemoteToken`;
-      the layout yabai uses, MIT). His windows have the numbers 42 to 59, found within 25 ms; the search stops at 100 ms.
+      the layout yabai uses, MIT). His windows have the numbers 42 to 59, found within 25 ms; after 100 ms
+      no further number is tried.
       With no element at all, the app is activated instead.
     - W, M and F now work on a window on another desktop as well: decision 46's difference from AltTab is gone.
     - No unit test can reach this (it needs real windows on two desktops), so the S9 live list has it.
@@ -664,7 +665,9 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
       answer.
     - Each ⌘Tab logs the whole wait: `hotkey: answered N ms after the press (heard after M ms)`.
     - The AX part of WindowCatalog became a file of its own, as it was rewritten.
-    - Known limit: a late app's title may be an old one until the next ⌘Tab.
+    - Known limits, each for one wheel, while its app is late: the title may be an old one; a window minimized since the
+      app last answered is missing (off screen alone does not say minimized: an inactive tab and a window closed to the
+      menu bar look the same); a popup or a palette the app never told of can be a slice.
 64. (2026-12-12 ~17:20, Akara: right after a switch the wheel comes only on the second press) The key tap lets macOS hear
     the release of every key it saw go down.
     - The cause: the Tab that opens the wheel goes down before the tap is on, and the tap then swallowed its release. So
@@ -701,6 +704,23 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
       it had, and the next wheel asks again.
     - UNCONFIRMED until Screen Recording is granted: the times in Roundel itself, macOS's capture indicator or a periodic
       "continue to allow" prompt, and whether a switch gets slower while the stills are taken.
+67. (2026-12-12 ~18:00, the review of decisions 62 to 65: a separate Opus review, "fix first": 1 HIGH, 3 MEDIUM, 7 LOW)
+    - HIGH-1: M on a window whose app then answers late took the window out of the open wheel, and the next key acted on
+      another one. An open wheel that reads its list again waits up to 250 ms for the apps now (`rereadingWait`); a wheel
+      that opens still waits 30 ms.
+    - MEDIUM-2: the same for a wheel that opens is a known limit (decision 63): ⌘M on the window in use, then a quick ⌘Tab
+      while its app is late, goes one window too far.
+    - MEDIUM-3: the rule without a test has one (`anAnswerToAnOlderReadIsUsedButLeavesTheAppLate`).
+    - MEDIUM-4 and LOW-9: a process that has asked for Screen Recording gets that first answer again until it ends (the
+      review read this in SkyLight), and the call may last as long as macOS's dialog is open. So the click starts a second
+      Roundel that only asks (`--ask-for-screen-recording`) and ends. The running one sees the grant at its next ⌘Tab, also
+      after "Later".
+    - After "Quit & Reopen" both launchd (KeepAlive) and macOS start Roundel, and two would open two wheels on each ⌘Tab.
+      Only the one its LaunchAgent started stays (its `XPC_SERVICE_NAME` is the label; macOS's own start has
+      `application.com…`, checked with a test app). Any other one ends at once.
+    - LOW, accepted: with an app already in front and no element found for its window on the other desktop, the switch does
+      nothing; holding Space for half a second after it chose a window may open Spotlight (older; S9's live list).
+    - ⏳ His OK: `Tests/WindowRulesTests.swift` has passed 400 lines too; a split is its own step.
 
 ## Slices (one PR each, in order; briefs in `.claude/plans/roundel/`)
 - S1 core-wheel: slice geometry + paging + the test harness — gate `bash config/roundel/test.sh`
@@ -812,7 +832,7 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
   - With Screen Recording: the chosen window's real picture shows in the centre, with
     `preview: window <id>, a still in X ms` lines.
   - Without it: the app's icon, and the menu-bar item naming Screen Recording. Its click opens the Screen Recording
-    pane, with Roundel in the list or added with "+" (decision 43).
+    pane, with Roundel in the list (decision 65).
   - Cycling fast twice keeps the old picture between the answers, and the last one wins, with no flicker. The name
     and title change first (decision 44).
   - (coordinator) macOS's screen-recording indicator, or a periodic "continue to allow" prompt, is written down.
@@ -943,7 +963,13 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
   - `hotkey: answered N ms after the press` stays under about 100 ms, also while the Mac builds something (decision 63).
     Eight presses on 2026-12-12, 17:17 to 17:19: 30 to 75 ms.
   - ⌘Tab again right after a switch: the first press opens the wheel (decision 64).
-  - A click on the menu-bar triangle puts Roundel in the Screen & System Audio Recording list (decision 65).
+    15 presses on 2026-12-12, 17:47 to 17:53, several within a second of a switch: each opened the wheel, in 21 to 61 ms.
+  - A click on the menu-bar triangle puts Roundel in the Screen & System Audio Recording list (decision 65). ⌘Tab works
+    while macOS's dialog is open. Turned on there, with "Later" or with "Quit & Reopen": the triangle goes at the next
+    ⌘Tab, and `pgrep -lf Roundel.app/Contents/MacOS` prints one line (decision 67).
+  - M on a Terminal window while Terminal builds something: its slice stays, and M again brings the window back
+    (decision 67).
+  - Space held for a second after it chose a window: whether Spotlight opens (decision 67).
 - S10 pictures: a still of its window in every slice (decision 66) — gate + build + live check with Screen Recording.
   On `feat/roundel-cmd-tab` (2026-12-12). S6's live gate is in it: the centre shows the same stills. The live gate:
   - Each slice shows its window's picture. The next wheel has them all at once, and the new ones come in with no flicker.

@@ -6,8 +6,8 @@ import os
 ///
 /// An app answers AX when it gets to it. While the Mac is busy an app in the background takes 100 to 250 ms (measured
 /// during a build), and asked one after another they held the wheel back by 250 to 620 ms. So every app is asked at
-/// the same moment, each on a thread of its own, and the wheel waits at most `longestWait`. A late app is listed by
-/// what it said of its windows before (Core's AppAnswers).
+/// the same moment, each on a thread of its own, and the wheel waits a moment at most (`openingWait`). A late app is
+/// listed by what it said of its windows before (Core's AppAnswers).
 /// ← WindowCatalog asked them in turn, on the main thread:
 /// `git show 9052553:config/roundel/Sources/App/WindowCatalog.swift`.
 ///
@@ -16,8 +16,13 @@ final class AXWindowReader: Sendable {
     /// How long one AX call waits for an app's answer; macOS's default is 6 s. main.swift sets it for the whole
     /// process, so FocusTracker's and WindowFocus's calls are bounded too (decision 32).
     static let answerTimeout: Float = 0.25
-    /// How long the wheel waits for the apps' answers. An app that is not busy answers within 10 ms.
-    private static let longestWait = DispatchTimeInterval.milliseconds(30)
+    /// How long a wheel that opens waits for the apps' answers. On a quiet Mac they all come within 10 ms; on a busy one
+    /// a list now and then has a late app.
+    static let openingWait = DispatchTimeInterval.milliseconds(30)
+    /// How long an open wheel waits when it reads its list again, after an action key (decision 67). After M only the
+    /// app can say that its window is in the Dock now: listed by what it said before, the window would be gone from the
+    /// wheel, and the next key would act on another one.
+    static let rereadingWait = DispatchTimeInterval.milliseconds(250)
 
     private struct State {
         var answers = AppAnswers()
@@ -31,9 +36,9 @@ final class AXWindowReader: Sendable {
     // MARK: - Every app is asked
 
     /// The windows AX lists for these apps (the ones on the desktop on screen, and the minimized ones), and the apps
-    /// that have not answered in time. `serverWindows`: every window the window server listed just before.
+    /// that have not answered within `wait`. `serverWindows`: every window the window server listed just before.
     func windows(
-        of apps: [RunningApp], serverWindows: [ServerWindowInfo]
+        of apps: [RunningApp], serverWindows: [ServerWindowInfo], within wait: DispatchTimeInterval
     ) -> (windows: [AXWindowInfo], lateApps: Set<pid_t>) {
         let openWindowIDs = Set(serverWindows.map(\.windowID))
         let read = state.withLockUnchecked { state in
@@ -52,7 +57,7 @@ final class AXWindowReader: Sendable {
                 }
             }
         }
-        _ = asked.wait(timeout: .now() + Self.longestWait)
+        _ = asked.wait(timeout: .now() + wait)
 
         let answers = state.withLockUnchecked { $0.answers }
         let lateApps = Set(answers.late)
@@ -134,6 +139,7 @@ final class AXWindowReader: Sendable {
         return nil
     }
 
-    /// The keyboard waits for the search (decision 38), so a slow app ends it.
+    /// The keyboard waits for the search (decision 38), so no question is asked after this long; the last one may wait
+    /// for `answerTimeout`.
     private static let longestSearch = DispatchTimeInterval.milliseconds(100)
 }

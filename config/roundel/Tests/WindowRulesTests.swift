@@ -82,12 +82,6 @@ private func merged(
         #expect(list == [window(11, app: "Google Chrome", pid: 500, title: "Google Chrome")])
     }
 
-    @Test func onceItHasAnsweredAWindowItDidNotTellOfIsAnOverlay() {
-        let list = merged([chrome], server: [serverWindow(11, of: chrome, onScreen: true)])
-
-        #expect(list == [])
-    }
-
     @Test func itsTooltipsAndItsThinOrInvisibleWindowsAreNotListed() {
         let list = merged([chrome], late: [chrome], server: [
             serverWindow(12, of: chrome, onScreen: true, layer: 3),
@@ -214,7 +208,7 @@ private func merged(
     }
 
     @Test func aServerWindowOnScreenThatAXDidNotListIsLeftOut() {
-        // On the desktop on screen AX is the source: it hid the window, or the app did not answer in time.
+        // On the desktop on screen AX is the source, once the app has answered: a window it did not tell of is an overlay.
         let list = merged([chrome], server: [serverWindow(15, of: chrome, onScreen: true)], onADesktop: [15])
 
         #expect(list.isEmpty)

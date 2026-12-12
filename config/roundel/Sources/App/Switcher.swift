@@ -98,9 +98,9 @@ final class Switcher {
 
     /// The windows for a wheel that opens, in recent order (decision 5), timed: it is built while the key tap holds
     /// the session's keyboard, so its time is logged on every ⌘Tab, the quick ones too (decision 32).
-    private func windowsInRecentOrder() -> [WindowEntry] {
+    private func windowsInRecentOrder(within wait: DispatchTimeInterval = AXWindowReader.openingWait) -> [WindowEntry] {
         let started = DispatchTime.now()
-        let windows = focusTracker.order.ordered(catalog.windows())
+        let windows = focusTracker.order.ordered(catalog.windows(within: wait))
         let builtInMs = Self.milliseconds(since: started)
 
         let overBudget = builtInMs > Self.listBuildBudgetMs ? ", OVER the \(Int(Self.listBuildBudgetMs)) ms budget" : ""
@@ -112,7 +112,7 @@ final class Switcher {
     /// Any app quit, hid or came back, or a window W or M acted on changed: an open wheel reads its list again (D47).
     func listChanged() {
         guard state.isOpen else { return }
-        send(.listRefreshed(windowsInRecentOrder()))
+        send(.listRefreshed(windowsInRecentOrder(within: AXWindowReader.rereadingWait)))
     }
 
     func send(_ event: SwitcherEvent) {
