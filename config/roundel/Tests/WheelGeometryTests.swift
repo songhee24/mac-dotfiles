@@ -106,3 +106,35 @@ private func slice(atDegrees degrees: Double, of sliceCount: Int) -> Int? {
         #expect(WheelGeometry.sliceAngles(index: -1, sliceCount: 8) == nil)
     }
 }
+
+/// Whether two points are the same up to rounding (sin and cos of whole quarter turns are not exact in binary).
+private func isClose(_ a: CGPoint, _ b: CGPoint) -> Bool {
+    abs(a.x - b.x) < 1e-9 && abs(a.y - b.y) < 1e-9
+}
+
+@Suite struct PointsOnTheRing {
+    @Test func zeroDegreesIsStraightUpAndTheDegreesGoClockwise() {
+        // y grows upward (AppKit), so up is a larger y.
+        let wheelCentre = CGPoint(x: 250, y: 250)
+
+        #expect(isClose(WheelGeometry.point(atDegrees: 0, radius: 100, centre: wheelCentre), CGPoint(x: 250, y: 350)))
+        #expect(isClose(WheelGeometry.point(atDegrees: 90, radius: 100, centre: wheelCentre), CGPoint(x: 350, y: 250)))
+        #expect(isClose(WheelGeometry.point(atDegrees: 180, radius: 100, centre: wheelCentre), CGPoint(x: 250, y: 150)))
+        #expect(isClose(WheelGeometry.point(atDegrees: 270, radius: 100, centre: wheelCentre), CGPoint(x: 150, y: 250)))
+    }
+
+    @Test func theMousePicksTheSliceWhoseIconPointItIsOn() throws {
+        // Drawing and picking agree: the point where a slice's icon is drawn (mid-ring) lies in that very slice.
+        for sliceCount in [1, 2, 4, 12] {
+            for index in 0..<sliceCount {
+                let angles = try #require(WheelGeometry.sliceAngles(index: index, sliceCount: sliceCount))
+                let iconPoint = WheelGeometry.point(atDegrees: angles.centre, radius: 174, centre: centre)
+
+                let picked = WheelGeometry.sliceIndex(
+                    at: iconPoint, centre: centre, sliceCount: sliceCount, deadZone: 46
+                )
+                #expect(picked == index, "slice \(index) of \(sliceCount)")
+            }
+        }
+    }
+}

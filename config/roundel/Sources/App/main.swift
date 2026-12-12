@@ -2,9 +2,9 @@ import AppKit
 import ApplicationServices
 
 // Roundel: hold ⌥ and press Tab to see the windows as a wheel. This file wires the parts, in the order they start.
-// S4 (2026-12-12): the real windows, from every desktop, and real switching. Showing the wheel is still a log line
-// until S5 draws it. (← S3: the keys only, on five placeholder windows:
-// `git show bdd1911:config/roundel/Sources/App/main.swift`.)
+// S4 (2026-12-12): the real windows, from every desktop, and real switching. S5 (2026-12-12): the wheel on screen,
+// with the mouse. (← S4: showing the wheel was a log line: `git show dd3607a:config/roundel/Sources/App/main.swift`.)
+// (← S3: the keys only, on five placeholder windows: `git show bdd1911:config/roundel/Sources/App/main.swift`.)
 
 let app = NSApplication.shared
 // An agent app: no Dock icon and no menu bar. Info.plist says so too (LSUIElement), but the LaunchAgent (S8)
@@ -29,15 +29,19 @@ let focusTracker = FocusTracker()
 focusTracker.start()
 let windowFocus = WindowFocus(catalog: catalog)
 
-// ⌥Tab reaches the switcher; while the wheel is open the key tap hears its keys; the switcher turns the tap on
-// and off. The tap is made now, so the first ⌥Tab is quick; without Accessibility the first ⌥Tab after it is
-// granted makes it.
+// ⌥Tab reaches the switcher; while the wheel is open the key tap hears its keys and the wheel's panel its mouse; the
+// switcher turns the tap on and off and shows and hides the panel. The tap is made now, so the first ⌥Tab is quick;
+// without Accessibility the first ⌥Tab after it is granted makes it. The panel is made now too, hidden.
 let keyTap = KeyTap()
 keyTap.makeIfAllowed()
+let wheelPanel = WheelPanel()
 let hotkey = HotkeyTrigger()
-let switcher = Switcher(keyTap: keyTap, catalog: catalog, focusTracker: focusTracker, windowFocus: windowFocus)
+let switcher = Switcher(
+    keyTap: keyTap, catalog: catalog, focusTracker: focusTracker, windowFocus: windowFocus, wheelPanel: wheelPanel
+)
 hotkey.onPress = { pressedAt in switcher.hotkeyPressed(at: pressedAt) }
 keyTap.onWheelKey = { event in switcher.send(event) }
+wheelPanel.onMouse = { event in switcher.send(event) }
 hotkey.start()
 
 app.run()

@@ -19,6 +19,11 @@ import Testing
         #expect(Settings.wheelSize == 500)
     }
 
+    @Test func theCentreShowsAtMostThirtyCharactersOfATitle() {
+        // wheelA2(): `w.title.length > 30 ? w.title.slice(0, 29) + "…" : w.title` (S5, 2026-12-12).
+        #expect(Settings.centreTitleLength == 30)
+    }
+
     @Test func theRingFitsInsideItsSquare() {
         #expect(Settings.outerRadius * 2 <= Settings.wheelSize)
         #expect(Settings.deadZone < Settings.innerRadius)

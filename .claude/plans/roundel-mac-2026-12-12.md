@@ -180,7 +180,9 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     macOS 27.0.1 (looked up only, nothing called). A missing one is logged once and Roundel takes the public way.
     Amended 2026-12-12 (S4 review L4): seven now, with `SLSWindowIsOrderedIn` (decision 33), found the same way. And
     `_AXUIElementGetWindow` has no public way at all: without it AX's windows have no ids and are skipped, so the list
-    keeps only the windows on other desktops, and the recent order stays empty.
+    keeps only the windows on other desktops, and the recent order holds only the windows Roundel itself switched to
+    (the Switcher touches each window it focuses). (← S4 re-check LOW-2, 2026-12-12: said "the recent order stays
+    empty".)
 35. (S4, 2026-12-12) Recent order as built (D6). FocusTracker watches every regular app with one AXObserver for its
     focused window, and registers the destroyed notification on each window when it is first in use (only those are
     in RecentOrder). A focus change counts only in the front app: a background app focusing a window it opened is not
@@ -213,6 +215,63 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
       for windows that passed every check before it.
     - L5: the focus step logs its own time, `focus: done in X ms`: it runs with the key tap on, so a quick ⌥Tab holds
       the keyboard for the `list:` time plus this one, and a commit for this one.
+39. (S5, 2026-12-12) The wheel as built:
+    - Core `WheelPicture` is all the views draw. Its slices carry the pid, the number (the place in the whole list,
+      so page 2 starts at 13), the badge (WindowBadges over the whole list) and the angles. The centre carries the
+      app name and the title. The page dots are empty for one page. A title longer than `Settings.centreTitleLength`
+      (30) is cut to 29 characters and "…". It counts Characters, where the prototype counts UTF-16 units, so an emoji
+      is never split. `WheelGeometry.point(atDegrees:radius:centre:)` places icons and dividers; a test pins that
+      each slice's icon point picks that slice.
+    - The views draw in `draw(_:)` with Core Graphics, so `cacheDisplay` captures them offscreen:
+      `WheelPanel` (+ `WheelOverlay`), `WheelView` (+ `RingDrawing`), `SliceView`, `CentreView`. A fifth file,
+      `WheelDrawing.swift`, holds what three views share (hex colours, `drawText`). The look's numbers sit in each
+      view's `Look` enum. Settings keeps only the numbers Core uses (decision 8).
+    - No flicker: the views live as long as the panel, and a redraw updates them in place. The slice boxes move only
+      when the slice count changes. A slice or the centre redraws only when its content changes, so the icons are
+      kept per open wheel (`NSRunningApplication.icon` returns a new image on every call). The panel is drawn and
+      flushed before it is ordered in.
+    - The panel: borderless, `.nonactivatingPanel`, never key or main, level `.screenSaver`, on all desktops and over
+      full-screen apps, no shadow and no animation. It covers the screen that holds the mouse, with the wheel centred.
+    - The mouse: an always-active tracking area on the overlay, which takes every hit. A move or drag sends
+      `.mouseAt(NSEvent.mouseLocation, …)`, the reading the hotkey takes for `restingMouse`, so D9's "only after it
+      moved" holds. A click commits on the mouse-up; the mouse-down is swallowed, so the app switched to gets no lone
+      mouse-up. A mouse move that changes nothing is not logged.
+    - `config/roundel/tools/render-wheel.sh` draws the wheel into a PNG from his sample windows without starting
+      Roundel. test.sh typechecks it but never runs it (decision 41; ← "test.sh does not run it").
+40. (S5, 2026-12-12) Look choices and differences from the prototype, all UNCONFIRMED until his live look check:
+    - The dim: the brief asks for a light dim, but the prototype's A2 has none (its overlay class `a2` matches no CSS
+      rule). Native uses variant A's rgba(5,8,14,.35). For no dim: `WheelOverlay.dim` at alpha 0.
+    - The centre's picture slot shows the app's icon at 64 pt until S6. The prototype draws a light stand-in card with
+      a 26 pt icon in its corner.
+    - The rim glow: Core Graphics has no blur, so it is 9 nested round-capped strokes whose alphas add up to the σ 3
+      blur's profile. It is not cut off: the prototype's filter region (the arc's box + 10 %) cuts the blur on the
+      flat side of the top, bottom, left and right slices.
+    - A page with one slice (the 13th window): the prototype draws no wedge (the sector's two ends meet, so the arc
+      vanishes) and a 4° rim on the wrong side (large-arc flag 0). Native lights the whole ring with a closed rim and
+      no divider (render `native-wheel-s5-page2.png`). (← S5 review MEDIUM-1, 2026-12-12: "draws a 356° rim, with its
+      gap and the one divider at the bottom", a notch and a line where nothing ends.)
+    - Measured on the two renders (sRGB): the ring, centre and wedge are within 1–3 units of the prototype, the glow's
+      middle within 7 (85,112,151 against 88,115,158). The background differs only by the dim.
+    - Icons cost about 8 ms per app the first time in the process (65 ms in one cold run), so the first ⌥Tab after
+      login may show late. If it does, look the icons up once at launch.
+    - Mouse-moved events reaching a never-key panel through the tracking area, and no old wheel shown for a frame on
+      open, are UNCONFIRMED until the live check.
+41. (S5 review, 2026-12-12) The review round (a separate Opus review):
+    - MEDIUM-1: Core `WheelPicture.dividers` holds the angles of the lines across the ring, one at the end of each
+      slice and none for a lone slice. Tests: `theOneSliceOfAPageHasNoDivider`, `fourSlicesHaveADividerAfterEachSlice`.
+      A slice that spans 360° gets a closed rim, and the whole-ring wedge stays.
+    - MEDIUM-2: no render goes into the repo, which is public, so PNGs would weigh on every clone. `render-wheel.sh`
+      needs the output path (← it defaulted to `config/roundel/prototype/`). The three renders go to the branch
+      `prototype/roundel-wheel` with the prototype (16b), which the coordinator makes after the squash merge.
+    - Privacy: the sample titles name none of his projects: "notes — claude", "Inbox", "Weather — Google Search"
+      (the renderer, the tests and the prototype).
+    - LOW-1: the show step is logged like the focus step, `show: drawn in X ms (N icons)`, since the key tap holds the
+      keyboard meanwhile. N is the number of apps on the page, one icon each.
+    - LOW-2: test.sh typechecks the renderer (`render-wheel.sh --typecheck`, from the renderer's own file list), so a
+      later slice that changes the wheel's views cannot break it unnoticed. A failure stops the gate, as a failed
+      test build does.
+    - The Switcher class is 139 of the about 150 lines a type may have, so S7 puts the window actions in a new type
+      (the S7 brief says how).
 
 ## Slices (one PR each, in order; briefs in `.claude/plans/roundel/`)
 - S1 core-wheel: slice geometry + paging + the test harness — gate `bash config/roundel/test.sh`
@@ -268,6 +327,40 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
   - The focus calls work: no `private call … not found` and no `the private SkyLight calls did not work` line; if one
     shows, the fallback is in use, and it is written here (decision 34).
 - S5 wheel: the A2 ring, mouse, click, 1–9, pages — gate + live look check against the prototype
+  (2026-12-12: built; native render saved; live look check open. The live-check commit ticks this line. On
+  `feat/roundel-s5-wheel`, first the S4 re-check fixes (LOW-1 test, LOW-2 and LOW-3 wording, MEDIUM-1 marks), then the
+  slice. The away-mode gate (decision 37), twice: 145 tests in 25 suites pass. 9 of the 11 bundle checks pass; only the
+  two identity checks fail. Roundel.app was built ad-hoc and never started. Decisions 39–40. Review round, the same
+  day (a separate Opus review): MEDIUM-1 the one-slice page, MEDIUM-2 the renders out of the repo, privacy in the
+  sample titles, LOW-1 the show time logged, LOW-2 test.sh typechecks the renderer; decision 41, decisions 39 and 40
+  amended; the away-mode gate, twice: 147 tests in 25 suites pass, the renderer typechecks, 9 of the 11 bundle checks
+  pass, and only the two identity checks fail. The renders live on the branch `prototype/roundel-wheel`, which the
+  coordinator makes after the merge (16b): `native-wheel-s5.png` (his 12 sample windows, the second chosen),
+  `prototype-a2-s5.png` (the prototype in headless Chrome, the same state) and `native-wheel-s5-page2.png` (13
+  windows, page 2). Draw again with `bash config/roundel/tools/render-wheel.sh <out.png> [chosen index] [window count]`
+  into a folder outside the repo.) The live gate:
+  - Side by side with `prototype-a2-s5.png`: colours, radii, the wedge and its glowing rim, icon sizes, numbers,
+    badges, the centre's name and title, the page dots.
+  - The dim: light as built, or none as in the prototype's A2 (decision 40).
+  - The slice count follows the window count. With 13 or more windows, Tab past 12 shows page 2 and the dots follow.
+  - Mouse: moving picks by direction from the centre, and within 46 pt of the centre the pick stays. A mouse that has
+    not moved since ⌥Tab picks nothing (D9). A click switches.
+  - No flicker: hold ⌥ and Tab fast round all the slices. On open, no old wheel shows for a frame.
+  - It never takes the focus: while it is open the front window stays key, and after Esc typing lands there.
+  - It opens on the screen that holds the mouse, centred, and over a full-screen app too.
+  - The first ⌥Tab after login opens without a visible delay (icon cost, decision 40); `show: drawn in X ms` says how
+    long the keyboard waited.
+  - ⌘Tab still opens AltTab. `ps -o %cpu=` shows 0.0 after 60 s idle.
+  - (S5 review, 2026-12-12) Mouse moves reach the never-key panel (the pick follows the pointer). If not: while the
+    wheel is open, add `.mouseMoved` and `.leftMouseDragged` to the KeyTap's mask and report `NSEvent.mouseLocation`
+    from there.
+  - (S5 review) No old wheel shows for a frame on open. If one does: order the panel in at `alphaValue` 0 and set it
+    to 1 after the first display.
+  - (S5 review) D9: with the pointer resting far from the wheel, a 1 px nudge picks the slice it points at. If that
+    surprises him, a minimum travel, or picking only inside the ring, is a one-line Core change.
+  - (S5 review) Roundel's memory after the first wheel (the screen-sized dim drawn in `draw(_:)`): if it is tens of
+    MB, give the overlay a layer background colour instead.
+  - (S5 review) Two screens: the pointer on the other screen picks nothing, and its clicks reach the apps there.
 - S6 preview: the centre's window picture — gate + live check with and without Screen Recording
 - S7 actions: W M Q H F + apps without windows — gate + live check on throwaway windows
 - S8 packaging: install.sh, restore.sh, README, LaunchAgent — gate + install twice + idle CPU

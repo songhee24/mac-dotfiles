@@ -10,7 +10,9 @@ import Foundation
 ///   - the SkyLight front calls: WindowFocus activates the app the public way;
 ///   - the two desktop lookups: the merge counts every window-server window as ordered in and on a desktop;
 ///   - `_AXUIElementGetWindow` has no public way at all: AX's windows have no ids and are skipped, so the list keeps
-///     only the windows on other desktops, and the recent order stays empty (S4 review L4, 2026-12-12).
+///     only the windows on other desktops, and the recent order holds only the windows Roundel itself switched to,
+///     since the Switcher touches each window it focuses (S4 review L4, 2026-12-12; S4 re-check LOW-2, the same day
+///     ← "the recent order stays empty").
 ///
 /// All seven were found by name on macOS 27.0.1 (2026-12-12; looked up only). Their arguments are the ones open-source
 /// window managers rely on (yabai, MIT); the code here is written fresh (AltTab, which makes the same calls, is GPL-3).
@@ -31,7 +33,8 @@ enum PrivateAPI {
 
     /// Whether the window server shows the window (it is ordered in), on whichever desktop. An app may keep a window
     /// ordered out that still has a desktop (S4 review H1, measured: Chrome's 1350 × 258 overlay on Desktop 2), and ⌘H
-    /// orders all of an app's windows out. Unknown (the call is missing or fails) counts as yes, as below.
+    /// orders all of an app's windows out (UNCONFIRMED, not measured yet: decision 33's known limit, which the S4 live
+    /// gate's ⌘H line settles). Unknown (the call is missing or fails) counts as yes, as below.
     static func isOrderedIn(_ windowID: CGWindowID) -> Bool {
         guard let mainConnectionID, let windowIsOrderedIn else { return true }
         var orderedIn: UInt8 = 0

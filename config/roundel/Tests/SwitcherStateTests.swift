@@ -406,8 +406,8 @@ private func chosenIndex(_ state: SwitcherState) -> Int? {
     }
 
     @Test func aChosenWindowWhoseTitleChangedIsStillTheSameWindow() {
-        let list = [window(1, pid: 1), window(2, pid: 2, title: "Loadex"), window(3, pid: 3)]
-        let retitled = window(2, pid: 2, title: "DAT One")
+        let list = [window(1, pid: 1), window(2, pid: 2, title: "Inbox"), window(3, pid: 3)]
+        let retitled = window(2, pid: 2, title: "Weather — Google Search")
 
         let state = after([.listRefreshed([retitled, list[0], list[2]])], from: opened(list))
 
