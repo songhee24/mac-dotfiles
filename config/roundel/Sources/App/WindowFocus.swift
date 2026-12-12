@@ -22,9 +22,9 @@ final class WindowFocus {
             log("focus: \(entry.logText) is gone, its app has quit")
             return
         }
-        // An app without windows (S7 lists them): the app itself.
+        // An app without windows (S7 lists them): the app itself, as a click on its Dock icon brings it.
         guard let windowID = entry.windowID else {
-            activate(app)
+            open(app)
             return
         }
         // AX knows the window when it is on this desktop or minimized; one on another desktop has no element.
@@ -53,6 +53,29 @@ final class WindowFocus {
     private func activate(_ app: NSRunningApplication) {
         if !app.activate() {
             log("focus: macOS did not activate \(app.localizedName ?? "pid \(app.processIdentifier)")")
+        }
+    }
+
+    /// An app without windows, the way AltTab brings one (its source, 2026-12-12; decision 48): LaunchServices opens
+    /// the running app at its bundle, as a click on its Dock icon does, so it is activated and gets the reopen event,
+    /// on which most apps show a window. Without a bundle, or when the open fails, it is only activated.
+    /// (← S4 and the S7 brief: `activate(app)` alone, which shows no window, and which macOS 14 and later may refuse
+    /// a background app such as Roundel: decision 34.)
+    private func open(_ app: NSRunningApplication) {
+        guard let bundleURL = app.bundleURL else {
+            activate(app)
+            return
+        }
+        let pid = app.processIdentifier
+        let appName = app.localizedName ?? "pid \(pid)"
+        let configuration = NSWorkspace.OpenConfiguration()
+        NSWorkspace.shared.openApplication(at: bundleURL, configuration: configuration) { [weak self] _, error in
+            guard let error else { return }
+            let reason = "\((error as NSError).domain) \((error as NSError).code)"
+            Task { @MainActor in
+                log("focus: macOS did not open \(appName) at its bundle (\(reason)), so it is activated")
+                if let app = NSRunningApplication(processIdentifier: pid) { self?.activate(app) }
+            }
         }
     }
 

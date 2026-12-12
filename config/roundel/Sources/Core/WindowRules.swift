@@ -6,6 +6,7 @@ import CoreGraphics
 //   1. what the catalog read: the window server's windows, the running apps, AX's windows
 //   2. the rules: which apps, which AX windows, which window-server windows
 //   3. the merge
+//   4. the apps without windows, after every window (S7, 2026-12-12)
 // (2026-12-12, S4 re-check LOW-3 ← point 1 named the running apps first; the catalog reads the window server first
 // since S4 review L1, so its type now comes first too.)
 //
@@ -149,6 +150,25 @@ enum WindowRules {
     private static func eachWindowOnce(_ entries: [WindowEntry]) -> [WindowEntry] {
         var seen = Set<CGWindowID>()
         return entries.filter { entry in entry.windowID.map { seen.insert($0).inserted } ?? true }
+    }
+
+    // MARK: - 4. The apps without windows
+
+    /// Every app whose windows the wheel lists (a regular app) that has no window in `windows`, as an entry without a
+    /// window (decision 5, AltTab's default; S7, 2026-12-12). The catalog puts them after every window. They come in
+    /// the order of `apps` (NSWorkspace's), each once, and keep the app's hidden state, which H changes.
+    ///
+    /// Choosing one switches to the app (WindowFocus); W, M and F do nothing there (SwitcherState).
+    static func appsWithoutWindows(_ apps: [RunningApp], listed windows: [WindowEntry]) -> [WindowEntry] {
+        // The apps that already have a slice; each app taken below joins them, so an app listed twice comes once.
+        var pidsWithASlice = Set(windows.map(\.pid))
+        return apps.filter(listsWindows(of:)).compactMap { app in
+            guard pidsWithASlice.insert(app.pid).inserted else { return nil }
+            return WindowEntry(
+                windowID: nil, pid: app.pid, appName: app.name, title: "",
+                isMinimized: false, isAppHidden: app.isHidden, isOnAnotherDesktop: false
+            )
+        }
     }
 
     private static let windowRole = "AXWindow"

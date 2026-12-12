@@ -3,7 +3,8 @@ import ApplicationServices
 
 // Roundel: hold ⌥ and press Tab to see the windows as a wheel. This file wires the parts, in the order they start.
 // S4 (2026-12-12): the real windows, from every desktop, and real switching. S5 (2026-12-12): the wheel on screen,
-// with the mouse. S6 (2026-12-12): the chosen window's picture in the centre (WheelPanel holds it).
+// with the mouse. S6 (2026-12-12): the chosen window's picture in the centre (WheelPanel holds it). S7 (2026-12-12):
+// the action keys W M F Q H, and the apps without windows.
 // (← S4: showing the wheel was a log line: `git show dd3607a:config/roundel/Sources/App/main.swift`.)
 // (← S3: the keys only, on five placeholder windows: `git show bdd1911:config/roundel/Sources/App/main.swift`.)
 
@@ -24,11 +25,13 @@ permissions.start()
 // while the key tap holds the keyboard, so one app that hangs must not hold it for seconds (decision 32).
 AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), WindowCatalog.axAnswerTimeout)
 
-// The windows of a wheel that opens; their recent order, seeded now with the window in use; the switch to one.
+// The windows of a wheel that opens; their recent order, seeded now with the window in use; the switch to one; the
+// action keys on one (S7), whose answers from macOS it hears from now on.
 let catalog = WindowCatalog()
 let focusTracker = FocusTracker()
 focusTracker.start()
 let windowFocus = WindowFocus(catalog: catalog)
+let windowActions = WindowActions(catalog: catalog)
 
 // ⌥Tab reaches the switcher; while the wheel is open the key tap hears its keys and the wheel's panel its mouse; the
 // switcher turns the tap on and off and shows and hides the panel. The tap is made now, so the first ⌥Tab is quick;
@@ -38,11 +41,14 @@ keyTap.makeIfAllowed()
 let wheelPanel = WheelPanel()
 let hotkey = HotkeyTrigger()
 let switcher = Switcher(
-    keyTap: keyTap, catalog: catalog, focusTracker: focusTracker, windowFocus: windowFocus, wheelPanel: wheelPanel
+    keyTap: keyTap, catalog: catalog, focusTracker: focusTracker, windowFocus: windowFocus, wheelPanel: wheelPanel,
+    windowActions: windowActions
 )
 hotkey.onPress = { pressedAt in switcher.hotkeyPressed(at: pressedAt) }
 keyTap.onWheelKey = { event in switcher.send(event) }
 wheelPanel.onMouse = { event in switcher.send(event) }
+// macOS has answered an action key (S7, 2026-12-12): an open wheel reads its list again.
+windowActions.onResult = { switcher.listChanged() }
 // Each wheel checks Screen Recording as it opens (S6 review LOW-1, 2026-12-12): a grant or a revoke since the last
 // check shows in the menu-bar item at the next ⌥Tab.
 wheelPanel.onScreenRecordingChecked = { isGranted in permissions.screenRecordingChecked(isGranted: isGranted) }

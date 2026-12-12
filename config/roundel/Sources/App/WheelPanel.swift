@@ -65,6 +65,12 @@ final class WheelPanel {
         panel.orderFrontRegardless()
     }
 
+    /// The open wheel's list was read again after an action key (S7, 2026-12-12; decision 47), just before its redraw:
+    /// ScreenCaptureKit's window list may lack a window it brought (decision 45).
+    func listRefreshed(windowIDs: [CGWindowID]) {
+        preview.listRefreshed(windowIDs: windowIDs)
+    }
+
     /// The open wheel changed: the views redraw in place (WheelView), and the centre's picture follows the pick.
     func redraw(_ picture: WheelPicture) {
         wheelView.show(picture)

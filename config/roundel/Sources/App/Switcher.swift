@@ -7,7 +7,9 @@ import Carbon.HIToolbox
 ///
 /// S4 (2026-12-12): the list is the real one (WindowCatalog in FocusTracker's recent order) and `focus` switches
 /// (WindowFocus). S5 (2026-12-12): `show` / `redraw` / `hide` put the wheel on screen (WheelPanel), whose mouse moves
-/// and clicks come back here as events; `run` stays a log line until S7.
+/// and clicks come back here as events. S7 (2026-12-12): `run` hands the action key to WindowActions, and macOS's
+/// answer comes back as `listChanged`, which reads the list again (decision 47). (← S5: "`run` stays a log line until
+/// S7".)
 /// (← S4: `show` / `redraw` / `hide` were log lines only:
 /// `git show dd3607a:config/roundel/Sources/App/Switcher.swift`.)
 /// (← S3: every effect was only a log line, and the list came from a closure that main.swift filled with placeholder
@@ -23,6 +25,7 @@ final class Switcher {
     private let focusTracker: FocusTracker
     private let windowFocus: WindowFocus
     private let wheelPanel: WheelPanel
+    private let windowActions: WindowActions
 
     /// The list is built while the key tap holds the session's keyboard (decision 32); a build longer than this is
     /// marked in the log. 0.1 s is about where a pause stops feeling instant.
@@ -30,13 +33,14 @@ final class Switcher {
 
     init(
         keyTap: KeyTap, catalog: WindowCatalog, focusTracker: FocusTracker, windowFocus: WindowFocus,
-        wheelPanel: WheelPanel
+        wheelPanel: WheelPanel, windowActions: WindowActions
     ) {
         self.keyTap = keyTap
         self.catalog = catalog
         self.focusTracker = focusTracker
         self.windowFocus = windowFocus
         self.wheelPanel = wheelPanel
+        self.windowActions = windowActions
     }
 
     /// ⌥Tab, from the Carbon hotkey. `pressedAt`: the press's time on Carbon's event clock (seconds since startup).
@@ -105,6 +109,14 @@ final class Switcher {
         return windows
     }
 
+    /// macOS has answered an action key (WindowActions, S7): an open wheel reads its list again (decision 47).
+    func listChanged() {
+        guard state.isOpen else { return }
+        let windows = windowsInRecentOrder()
+        wheelPanel.listRefreshed(windowIDs: windows.compactMap(\.windowID)) // before the redraw's still (decision 45)
+        send(.listRefreshed(windows))
+    }
+
     func send(_ event: SwitcherEvent) {
         let wasOpen = state.isOpen
         let (newState, effects) = reduce(state, event)
@@ -144,9 +156,10 @@ final class Switcher {
             if let wheel = state.openWheel { wheelPanel.redraw(WheelPicture(of: wheel)) }
         case .hide:
             wheelPanel.hide()
-        case .run:
-            // S7 runs the action keys; until then the log line is all it does.
-            break
+            windowActions.wheelClosed()
+        case .run(let action, let entry):
+            // The wheel stays open; macOS's answer comes back as `listChanged` (← S5: a log line only).
+            windowActions.run(action, on: entry)
         }
     }
 

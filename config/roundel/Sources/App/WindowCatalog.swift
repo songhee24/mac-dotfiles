@@ -4,6 +4,8 @@ import ApplicationServices
 /// The windows for a wheel that opens, read fresh on every ⌥Tab (decision 5): every window of every regular app, on
 /// every desktop and screen, minimized ones and hidden apps' too. This file only reads the two sources; Core's
 /// WindowRules decides which windows show and merges the two lists by window id.
+/// S7 (2026-12-12): then, last, every regular app that has no window, and read again for an open wheel once macOS has
+/// answered an action key (Switcher.listChanged).
 ///
 /// It runs while the key tap holds the keyboard (decisions 28 and 32), so every AX call waits at most
 /// `axAnswerTimeout`, and the Switcher logs how long each list took.
@@ -23,15 +25,19 @@ final class WindowCatalog {
         //    AX then lists that the server did not was opened in between, a real window, so the merge keeps it.
         let serverWindows = readServerWindows()
         // 2. The running apps. AX is asked only for those whose windows the wheel lists: the regular apps.
-        let apps = NSWorkspace.shared.runningApplications.map { RunningApp($0) }
+        //    2026-12-12 (S7): an app that has just quit is left out. Q's list is read on its terminate notification,
+        //    when NSWorkspace may still hold it (UNCONFIRMED), and it must not come back as an app without windows.
+        let apps = NSWorkspace.shared.runningApplications.filter { !$0.isTerminated }.map { RunningApp($0) }
         // 3. Their windows from AX: the ones on the desktop on screen, and the minimized ones.
         let axWindows = readAXWindows(of: apps.filter(WindowRules.listsWindows(of:)))
         // 4. Merged by id. The two private lookups tell a window on another desktop from one the window server does
         //    not show (an app's overlay, a window closed to the menu bar).
-        return WindowRules.merge(
+        let windows = WindowRules.merge(
             apps: apps, axWindows: axWindows, serverWindows: serverWindows,
             isOrderedIn: { PrivateAPI.isOrderedIn($0) }, isOnADesktop: { PrivateAPI.isOnADesktop($0) }
         )
+        // 5. Last, every regular app with no window here (S7, decision 5).
+        return windows + WindowRules.appsWithoutWindows(apps, listed: windows)
     }
 
     func axElement(of windowID: CGWindowID) -> AXUIElement? {

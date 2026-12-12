@@ -379,6 +379,77 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     - LOW-2 waits for his OK, because it is a file split: move `WheelOverlay` out of `WheelPanel.swift` into its own
       file. The renderer would then stop compiling WindowPreview, Permissions and Log, and stop linking
       ScreenCaptureKit.
+46. (S7, 2026-12-12) The action keys as built (`Sources/App/WindowActions.swift`). Each does what AltTab's does, as
+    read through summaries of its `src/switcher/state/Window.swift` and `Application.swift` (the verbatim code was not
+    seen; written fresh, AltTab is GPL-3):
+    - W presses the window's close button (AX), so the app closes it its own way. A "Save changes?" sheet keeps the
+      window and its slice.
+    - M reads the window's minimized attribute now and turns it the other way. F does the same with `AXFullScreen`.
+      No public header declares that name. AppKit exports `NSAccessibilityFullScreenAttribute`, and the exact string
+      is in macOS 27's system libraries (both read 2026-12-12). UNCONFIRMED until the live F.
+    - W or M on a full-screen window: out of full screen first, then the step 1 s later (AltTab: AX ignores a
+      minimize during that animation). The 1 s is UNCONFIRMED on 27.
+    - Q calls `NSRunningApplication.terminate()`, the normal quit: the app may ask to save, or say no. Finder quits
+      only when it shows a Quit item (`com.apple.finder QuitMenuItem`). His Mac does not set it, so Q on Finder does
+      nothing and the log says why.
+    - H calls `hide()` or `unhide()` by the app's state now. Showing the app does not activate it.
+    - Three differences from AltTab, on purpose:
+      - a second Q never force-quits (AltTab's does; the S7 brief says never force);
+      - no beep where AltTab beeps (W, M, F on an app without windows): Roundel does nothing, silently. His call at
+        the live gate;
+      - W, M and F on a window on another desktop do nothing, and the log says why. Roundel has AX elements only for
+        the windows on the desktop on screen and the minimized ones (D33). AltTab reaches the others another way
+        (not read).
+    - Core: `WindowAction.needsAWindow` (W, M, F). `reduce` runs no action for them on an app without windows. Tests:
+      `wMAndFDoNothingThere` failed first, and a mutant that blocks every key there fails `qAndHRunOnTheApp`.
+    - The wheel draws no mark for a hidden app or a minimized window (the prototype has none). "H keeps the slices,
+      marked hidden" means the entries' `isAppHidden`; the log shows `app hidden`.
+47. (S7, 2026-12-12) How the wheel learns an action's result: from macOS's notifications. Nothing polls.
+    - `ActionResults` (in `WindowActions.swift`) hears two kinds of answer:
+      - Q, H: NSWorkspace's did-terminate, did-hide and did-unhide, for every app, from launch on. A closed wheel
+        ignores them.
+      - W, M: the window's destroyed, miniaturized and deminiaturized AX notifications, on its own element, from the
+        key until the wheel closes (one AXObserver per window; `.hide` ends them).
+    - Each answer calls `Switcher.listChanged()`. On an open wheel it reads the list again, with the same timed
+      `list:` line as ⌥Tab, gives WheelPanel the new window ids, and sends `listRefreshed`. `reduce` follows the pick
+      (D25) and redraws.
+    - F refreshes nothing. The window keeps its slice either way, and a list read on its full-screen desktop would
+      leave the first desktop's windows without AX elements, so W, M and F on them would do nothing. D7 names W, M,
+      Q and H for the refresh.
+    - A "Save changes?" sheet after W, or a dialog after Q, sends no answer. The slice stays until its window or app
+      goes.
+    - WindowCatalog leaves out apps that report `isTerminated`. The refresh runs on the terminate notification, when
+      NSWorkspace may still list the app (UNCONFIRMED).
+    - ScreenCaptureKit's list (D45's brief line): `WindowStills.forgetList(ifItLacksAnyOf:)` drops the wheel's list
+      when the refreshed list has a window it lacks, and the next still reads it again. Known limits: a first list
+      still being read is left as it is, and a window ScreenCaptureKit never lists makes each refresh read the list
+      again.
+    - The Switcher class is now 150 lines, the limit: `.run` hands over in one line, `.hide` gained one line, and
+      `listChanged` is seven. The next change to the Switcher moves something out first, with his OK (the growth
+      rule).
+    - UNCONFIRMED until the live gate:
+      - that AX sends the three window notifications to an observer on the window's element (FocusTracker already
+        relies on destroyed, D35);
+      - whether the first Q brings an Automation dialog on 27;
+      - a W, M, Q or H after F, on the full-screen desktop: the first desktop's windows lose their AX elements until
+        the next ⌥Tab.
+48. (S7, 2026-12-12) Apps without windows (D5), as built.
+    - Core `WindowRules.appsWithoutWindows(_:listed:)` lists each regular app with no window in the merged list, in
+      NSWorkspace's order, each once, with the app's hidden state. An app whose only windows the rules leave out (a
+      palette) is one too. The catalog puts them after every window, and RecentOrder keeps them last (D23).
+    - Tests: five in `AppsWithoutWindows`. Three mutants of the rule (no hidden state, no regular-app filter, no
+      each-once) each fail exactly one of them.
+    - Choosing one: WindowFocus opens the app at its bundle (`NSWorkspace.openApplication(at:configuration:)`), as a
+      click on its Dock icon does. The app is activated and gets the reopen event, on which most apps show a window.
+      AltTab does the same. On an error, or without a bundle, the app is only activated. This deviates from the S7
+      brief's "activates the app": activation alone shows no window, and macOS 14 and later may refuse it from a
+      background app (D34). UNCONFIRMED until the live gate.
+    - W, M and F do nothing there (D46); Q and H act on the app.
+49. (S7, 2026-12-12) S7's reducer tests are in a new `Tests/ActionKeyTests.swift` (six tests, two suites), not in
+    `SwitcherStateTests.swift`. That file is 477 lines, past the ~400 a file may have, and its split into
+    `ListRefreshTests.swift` still waits for his OK (the S2 line). The new file repeats its mouse point and two
+    helpers (`opened`, `after`), so that file stays untouched; the split can share them from one place.
+    Tests: 178 → 189, in 36 suites.
 
 ## Slices (one PR each, in order; briefs in `.claude/plans/roundel/`)
 - S1 core-wheel: slice geometry + paging + the test harness — gate `bash config/roundel/test.sh`
@@ -516,6 +587,35 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
   - (S6 review) Any `no answer within 1.0 seconds` line: note which window it was, and whether its still came later
     (`, too late`).
 - S7 actions: W M Q H F + apps without windows — gate + live check on throwaway windows
+  (2026-12-12: built, live gate open; the live-check commit ticks this line. Built on `feat/roundel-s7-actions` with
+  decisions 46–49. The away-mode gate (decision 37) ran twice:
+  - 189 tests in 36 suites pass, and the renderer typechecks;
+  - 9 of the 11 bundle checks pass, and only the two identity checks fail.
+  Roundel.app was built ad-hoc and never started. No action ran on any window or app; only the compiler saw the App
+  code. ⏳ His OK, as on the S2 line: splitting `SwitcherStateTests.swift` (decision 49).) The live gate uses
+  throwaway windows only: new TextEdit documents and Finder windows opened for it, and Q only on a TextEdit that holds
+  nothing else. Each key is checked next to AltTab's same key:
+  - W closes the chosen window. Its slice goes and the next window slides under the pick (`action: macOS says
+    AXUIElementDestroyed`, then a `list:` line).
+  - W on TextEdit's last window: TextEdit stays, last, as an app without windows.
+  - W on an edited, never-saved document: the "Save changes?" sheet shows, and the slice stays.
+  - M minimizes the chosen window, and M again brings it back; its slice stays (`AXWindowMiniaturized`,
+    `AXWindowDeminiaturized`).
+  - M on a full-screen window: out of full screen, then minimized about a second later (decision 46).
+  - F puts the chosen window in full screen, and F again takes it out. Write down where the wheel is meanwhile (D24:
+    it stays open, UNCONFIRMED).
+  - Q quits TextEdit, and every TextEdit slice goes. With an unsaved document TextEdit asks to save, and the slices
+    stay. A second Q does not force-quit.
+  - Q on Finder does nothing, and the log says why.
+  - H hides the chosen window's app: its slices stay, and the log shows `app hidden`. H again shows it, without
+    activating it.
+  - An app without windows shows last. W, M and F on it do nothing and make no sound (AltTab beeps: his call).
+    Choosing it opens the app as a Dock click does.
+  - After each action, the centre shows the chosen window's picture, with no `not in ScreenCaptureKit's list` line
+    for a window the refresh brought.
+  - Write down any `action:` line that says a step failed (`AX … failed`, `did not take the quit request`,
+    `no … for …`), and any dialog the first Q brings (Automation).
+  - `ps -o %cpu=` shows 0.0 after 60 s idle, after closing the wheel.
 - S8 packaging: install.sh, restore.sh, README, LaunchAgent — gate + install twice + idle CPU
 
 ## Risks
