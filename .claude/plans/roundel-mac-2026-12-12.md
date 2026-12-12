@@ -606,6 +606,10 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
       (i): 26 Tabs gave 26 `tab` lines and no `hotkey: dropped`. Row (iii) is the password field: macOS hides key
       presses from every tap there, but not the change of ⌘ (AltTab's source), so Tab comes by the hotkey, and the
       release by the tap. Known limit, in the README: Esc, digits and the letter keys do nothing to the wheel there.
+60. (2026-12-12 ~14:35, found when an install waited at the keychain's password window and was stopped) install-app.sh
+    moves an `<app>.new` left by a stopped build into a `roundel-interrupted` temp folder before it builds. The left-over
+    holds codesign's half-written `Roundel.cstemp`; built over, codesign exits 0 but seals that file and then removes it,
+    so `codesign --verify --strict` fails and every later install builds again. test.sh checks it (red without the fix).
 
 ## Slices (one PR each, in order; briefs in `.claude/plans/roundel/`)
 - S1 core-wheel: slice geometry + paging + the test harness — gate `bash config/roundel/test.sh`
