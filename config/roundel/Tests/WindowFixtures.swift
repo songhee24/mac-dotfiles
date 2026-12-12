@@ -19,10 +19,11 @@ func window(
 }
 
 /// A running app that has no window (decision 5: such apps sit at the end of the list).
-func appWithoutWindows(_ app: String, pid: pid_t) -> WindowEntry {
+/// 2026-12-12 (S7): `appHidden`, for H on such an app (← always false).
+func appWithoutWindows(_ app: String, pid: pid_t, appHidden: Bool = false) -> WindowEntry {
     WindowEntry(
         windowID: nil, pid: pid, appName: app, title: "",
-        isMinimized: false, isAppHidden: false, isOnAnotherDesktop: false
+        isMinimized: false, isAppHidden: appHidden, isOnAnotherDesktop: false
     )
 }
 

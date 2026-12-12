@@ -35,6 +35,9 @@ import Testing
 private let chrome = RunningApp(pid: 500, name: "Google Chrome", isRegular: true, isHidden: false)
 private let telegram = RunningApp(pid: 600, name: "Telegram", isRegular: true, isHidden: false)
 private let menuBarApp = RunningApp(pid: 700, name: "Menu Bar App", isRegular: false, isHidden: false)
+private let finder = RunningApp(
+    pid: 800, name: "Finder", bundleID: "com.apple.finder", isRegular: true, isHidden: false
+)
 
 /// A window AX lists for `app`: a standard window unless said otherwise.
 private func axWindow(
@@ -318,5 +321,76 @@ private func merged(
         )
 
         #expect(ids(list) == [11, 19])
+    }
+}
+
+// MARK: - The apps without windows (S7, 2026-12-12)
+
+// AltTab's default (decision 5): a running app with no window shows too, after every window. The catalog puts these
+// entries after the merged windows; RecentOrder keeps them last.
+
+@Suite struct AppsWithoutWindows {
+    @Test func aRegularAppWithNoWindowInTheListIsAnAppWithoutWindows() {
+        let list = WindowRules.appsWithoutWindows(
+            [chrome, telegram], listed: [window(11, app: "Google Chrome", pid: 500)]
+        )
+
+        #expect(list == [appWithoutWindows("Telegram", pid: 600)])
+    }
+
+    @Test func aMenuBarAppIsNeverAnAppWithoutWindows() {
+        // It has no Dock icon, so it never has a slice; Roundel itself is such an app.
+        #expect(WindowRules.appsWithoutWindows([menuBarApp], listed: []).isEmpty)
+    }
+
+    @Test func anAppWhoseOnlyWindowTheRulesLeaveOutIsAnAppWithoutWindows() {
+        // Chrome has only a palette, which the wheel does not show, so Chrome shows as an app without windows.
+        let windows = merged(
+            [chrome], ax: [axWindow(14, of: chrome, subrole: kAXFloatingWindowSubrole)],
+            server: [serverWindow(14, of: chrome)], onADesktop: [14]
+        )
+
+        let list = WindowRules.appsWithoutWindows([chrome], listed: windows)
+
+        #expect(list == [appWithoutWindows("Google Chrome", pid: 500)])
+    }
+
+    @Test func aTerminatedAppIsNeverAnAppWithoutWindows() {
+        // Q's list is read on the app's terminate notification, when NSWorkspace may still list it (decision 51).
+        let quitTelegram = RunningApp(pid: 600, name: "Telegram", isRegular: true, isHidden: false, isTerminated: true)
+
+        #expect(WindowRules.appsWithoutWindows([quitTelegram], listed: []).isEmpty)
+    }
+
+    @Test func aHiddenAppWithoutWindowsIsMarkedHidden() {
+        let hiddenTelegram = RunningApp(pid: 600, name: "Telegram", isRegular: true, isHidden: true)
+
+        let list = WindowRules.appsWithoutWindows([hiddenTelegram], listed: [])
+
+        #expect(list == [appWithoutWindows("Telegram", pid: 600, appHidden: true)])
+    }
+
+    @Test func theAppsComeInTheirOwnOrderEachOnce() {
+        let notes = RunningApp(pid: 900, name: "Notes", isRegular: true, isHidden: false)
+
+        let list = WindowRules.appsWithoutWindows(
+            [telegram, chrome, notes, telegram], listed: [window(11, app: "Google Chrome", pid: 500)]
+        )
+
+        #expect(list.map(\.pid) == [600, 900])
+    }
+
+    @Test func finderWithNoWindowIsNotAnAppWithoutWindows() {
+        // Finder always runs, for the desktop. His AltTab's default blacklist hides it then (decision 50).
+        #expect(WindowRules.appsWithoutWindows([finder], listed: []).isEmpty)
+    }
+
+    @Test func finderWithAWindowStillShows() {
+        let windows = merged([finder], ax: [axWindow(21, of: finder)], server: [serverWindow(21, of: finder)])
+
+        // The catalog's whole list: the window, and no app without windows after it.
+        let list = windows + WindowRules.appsWithoutWindows([finder], listed: windows)
+
+        #expect(list.map(\.windowID) == [21])
     }
 }

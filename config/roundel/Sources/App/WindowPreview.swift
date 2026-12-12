@@ -12,7 +12,8 @@ import ScreenCaptureKit
 ///
 /// Pictures are never written to disk and never logged: a still's log line has the window id and the time.
 ///
-/// The file reads in the order of one open wheel: opened · a pick · its still taken · the answer · closed.
+/// The file reads in the order of one open wheel: opened · a pick · its still taken · the answer · the list read
+/// again after an action key (S7) · closed.
 @MainActor
 final class WindowPreview {
     /// How long the centre waits for a still (S6 review MEDIUM-1, 2026-12-12). Core takes one still at a time, so one
@@ -86,6 +87,15 @@ final class WindowPreview {
         }
     }
 
+    // MARK: - The list read again after an action key (S7)
+
+    /// A list read again after W, M, Q or H may bring a window that ScreenCaptureKit's list, read once per wheel,
+    /// lacks: its still would say `not in ScreenCaptureKit's list` and show the icon. So that list is read again on the
+    /// next still (S6 review, decision 45; S7, 2026-12-12).
+    func listRefreshed(windowIDs: [CGWindowID]) {
+        stills?.forgetList(ifItLacksAnyOf: windowIDs)
+    }
+
     // MARK: - The wheel closes
 
     /// The stills are let go with the wheel: they hold his windows' contents.
@@ -103,7 +113,8 @@ final class WindowPreview {
 
 /// ScreenCaptureKit's part of one open wheel (S6, 2026-12-12): the windows it can take a still of, read once, on the
 /// wheel's first still (`SCShareableContent`), and one still per request (`SCScreenshotManager`) at the centre slot's
-/// size ×2, with the cursor left out.
+/// size ×2, with the cursor left out. S7 (2026-12-12): read again after an action key whose list brings a window it
+/// lacks (← read once per wheel, always).
 ///
 /// Each wheel has its own, so a still that is still being taken when the wheel closes finishes on the old one and can
 /// never put an old window list into the next wheel. Core takes one still at a time, so two stills never read the list
@@ -143,6 +154,14 @@ private final class WindowStills {
     private func shareableWindow(_ windowID: CGWindowID) async -> SCWindow? {
         if shareableWindows == nil { shareableWindows = await Self.readShareableWindows() }
         return shareableWindows?[windowID]
+    }
+
+    /// The list is read again on the next still when it lacks one of `windowIDs` (S7, 2026-12-12). A first list that
+    /// is still being read is left as it is: a window that came within those milliseconds then shows its app's icon.
+    func forgetList(ifItLacksAnyOf windowIDs: [CGWindowID]) {
+        guard let listed = shareableWindows, windowIDs.contains(where: { listed[$0] == nil }) else { return }
+        shareableWindows = nil
+        log("preview: the wheel's new list has a window ScreenCaptureKit's list lacks, so that list is read again")
     }
 
     /// Every window on every desktop, on screen or not, as the wheel lists them (decision 5); without the desktop's

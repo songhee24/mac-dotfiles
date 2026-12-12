@@ -53,6 +53,15 @@ enum WindowAction: Equatable {
     case quitApp
     /// H: hide the app, or show a hidden one.
     case toggleAppHidden
+
+    /// W, M and F act on a window; Q and H act on its app, so only they work on an app without windows (S7 brief,
+    /// 2026-12-12; AltTab beeps at the other three there).
+    var needsAWindow: Bool {
+        switch self {
+        case .close, .toggleMinimized, .toggleFullScreen: true
+        case .quitApp, .toggleAppHidden: false
+        }
+    }
 }
 
 /// What the app must do now, in this order.
@@ -157,8 +166,11 @@ private func reduceOpen(_ wheel: OpenWheel, _ event: SwitcherEvent) -> SwitcherS
         return reduceMouse(wheel, at: point, wheelCentre: wheelCentre)
 
     // Acting on the chosen window. The wheel stays open; the app sends `listRefreshed` when the list changed.
+    // 2026-12-12 (S7): W, M and F on an app without windows do nothing (← every key ran on any chosen slice).
     case .actionKey(let action):
-        guard let chosen = wheel.chosen else { return (.open(wheel), []) }
+        guard let chosen = wheel.chosen, !(action.needsAWindow && chosen.isAppWithoutWindows) else {
+            return (.open(wheel), [])
+        }
         return (.open(wheel), [.run(action, on: chosen)])
     case .listRefreshed(let windows):
         return refresh(wheel, with: windows)

@@ -4,6 +4,8 @@ import ApplicationServices
 /// The windows for a wheel that opens, read fresh on every ⌥Tab (decision 5): every window of every regular app, on
 /// every desktop and screen, minimized ones and hidden apps' too. This file only reads the two sources; Core's
 /// WindowRules decides which windows show and merges the two lists by window id.
+/// S7 (2026-12-12): then, last, every regular app that has no window, and read again for an open wheel once macOS has
+/// answered an action key (Switcher.listChanged).
 ///
 /// It runs while the key tap holds the keyboard (decisions 28 and 32), so every AX call waits at most
 /// `axAnswerTimeout`, and the Switcher logs how long each list took.
@@ -22,16 +24,21 @@ final class WindowCatalog {
         // 1. Every window the window server has, on every desktop. Read first (S4 review L1, decision 38): a window
         //    AX then lists that the server did not was opened in between, a real window, so the merge keeps it.
         let serverWindows = readServerWindows()
-        // 2. The running apps. AX is asked only for those whose windows the wheel lists: the regular apps.
+        // 2. The running apps. AX is asked only for those whose windows the wheel lists: the regular apps that have
+        //    not quit (Core's `listsWindows(of:)`).
+        //    (← 2026-12-12, S7 review LOW-2: this line left out the apps that had quit itself, with
+        //    `.filter { !$0.isTerminated }`; Core decides that now.)
         let apps = NSWorkspace.shared.runningApplications.map { RunningApp($0) }
         // 3. Their windows from AX: the ones on the desktop on screen, and the minimized ones.
         let axWindows = readAXWindows(of: apps.filter(WindowRules.listsWindows(of:)))
         // 4. Merged by id. The two private lookups tell a window on another desktop from one the window server does
         //    not show (an app's overlay, a window closed to the menu bar).
-        return WindowRules.merge(
+        let windows = WindowRules.merge(
             apps: apps, axWindows: axWindows, serverWindows: serverWindows,
             isOrderedIn: { PrivateAPI.isOrderedIn($0) }, isOnADesktop: { PrivateAPI.isOnADesktop($0) }
         )
+        // 5. Last, every regular app with no window here (S7, decision 5).
+        return windows + WindowRules.appsWithoutWindows(apps, listed: windows)
     }
 
     func axElement(of windowID: CGWindowID) -> AXUIElement? {
@@ -113,7 +120,8 @@ extension RunningApp {
     init(_ app: NSRunningApplication) {
         self.init(
             pid: app.processIdentifier, name: app.localizedName ?? "pid \(app.processIdentifier)",
-            isRegular: app.activationPolicy == .regular, isHidden: app.isHidden
+            bundleID: app.bundleIdentifier, isRegular: app.activationPolicy == .regular, isHidden: app.isHidden,
+            isTerminated: app.isTerminated
         )
     }
 }
