@@ -48,8 +48,8 @@ Log: `~/Library/Logs/clip-bridge.log`. Tests (they use a private pasteboard, nev
 ## Roundel — ⌘Tab shows every window as a wheel (2026-12-12)
 Hold ⌘ and press Tab: every window is one slice of a wheel, the most recent first. Two Chrome windows are two slices;
 windows on other desktops, minimized windows and those of hidden apps are there too, and apps with no open window
-come last (Finder only when it has a window). The middle shows the chosen window's picture. Let go of ⌘ to switch to
-it. A quick ⌘Tab (⌘ already up when the wheel would show) switches to the previous window at once. macOS's own ⌘Tab
+come last (Finder only when it has a window). Each slice shows a small picture of its window, taken as the wheel
+opens, and the middle shows the chosen one larger. Let go of ⌘ to switch to it. A quick ⌘Tab (⌘ already up when the wheel would show) switches to the previous window at once. macOS's own ⌘Tab
 switcher is off while Roundel runs, and comes back when Roundel is stopped or has no Device Control permission.
 `install.sh` builds [`config/roundel/`](config/roundel/) into `~/Applications/Roundel.app` and starts it as
 a LaunchAgent (`com.mac-dotfiles.roundel`). Between ⌘Tabs it only waits for macOS's events; nothing polls.
@@ -75,7 +75,8 @@ the mouse and letting go of ⌘ work there. W and Q then reach the app in front,
 - **Device Control and Data Access** (Accessibility on older macOS) — the keys and the windows. While it is missing,
   Roundel asks for it once each time it starts.
 - **Screen & System Audio Recording** — the window pictures. Click Roundel's triangle in the menu bar, then turn
-  Roundel on in the list. Without it the middle shows the app's icon.
+  Roundel on in the list. Without it the wheel shows the apps' icons. The pictures stay in Roundel's memory, for the
+  next wheel, until their window is closed; they are never written to disk.
 
 While one is missing, a warning triangle shows in the menu bar; a click opens the list of the first one missing. If
 the pictures do not show after you allow it, restart Roundel:

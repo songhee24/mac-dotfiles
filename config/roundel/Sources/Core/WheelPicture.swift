@@ -10,7 +10,9 @@ struct WheelPicture: Equatable {
     struct Slice: Equatable {
         /// The app whose icon the slice shows.
         let pid: pid_t
-        /// The number under the icon: the window's place in the whole list, from 1, so the second page goes on at 13
+        /// The window whose picture the slice shows (decision 66; WindowPictures); nil for an app without windows.
+        let windowID: CGWindowID?
+        /// The slice's number: the window's place in the whole list, from 1, so the second page goes on at 13
         /// (the prototype's `page * PER_PAGE + i + 1`).
         let number: Int
         /// "n/m" when the app has more than one window in the whole list (WindowBadges); nil otherwise.
@@ -22,16 +24,15 @@ struct WheelPicture: Equatable {
     }
 
     /// The wheel's centre: the chosen window's app and title, and the window its picture is of.
+    /// (← S6: it also said whether the window is minimized, as the centre took the still: WindowPictures reads that from
+    /// the list now, decision 66.)
     struct Centre: Equatable {
         /// The app whose icon stands in the picture's place when there is no picture (decision 10).
         let pid: pid_t
         let appName: String
         let title: String
-        /// The window the centre's picture is a still of (S6, 2026-12-12; PreviewRequests); nil for an app without
-        /// windows.
+        /// The window the centre's picture is of (S6, 2026-12-12); nil for an app without windows.
         let windowID: CGWindowID?
-        /// A minimized window has no picture to take: its app's icon shows (decision 10).
-        let isMinimized: Bool
     }
 
     /// The page's slices, in slice order.
@@ -55,14 +56,16 @@ struct WheelPicture: Equatable {
             // Every window of the page is a slice on the ring, so its angles are never nil here.
             guard let angles = WheelGeometry.sliceAngles(index: index - onPage.lowerBound, sliceCount: onPage.count)
             else { return nil }
-            return Slice(pid: wheel.windows[index].pid, number: index + 1, badge: badges[index], angles: angles)
+            let window = wheel.windows[index]
+            return Slice(
+                pid: window.pid, windowID: window.windowID, number: index + 1, badge: badges[index], angles: angles
+            )
         }
         dividers = slices.count > 1 ? slices.map(\.angles.end) : []
         chosenSlice = wheel.chosenIndex.map { $0 - onPage.lowerBound }
         centre = wheel.chosen.map { chosen in
             Centre(
-                pid: chosen.pid, appName: chosen.appName, title: Self.cut(chosen.title), windowID: chosen.windowID,
-                isMinimized: chosen.isMinimized
+                pid: chosen.pid, appName: chosen.appName, title: Self.cut(chosen.title), windowID: chosen.windowID
             )
         }
 

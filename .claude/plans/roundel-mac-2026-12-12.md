@@ -37,7 +37,8 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
    one `Settings.swift`.
 9. Mouse as in the prototype: direction from the wheel's centre picks, 46 pt dead zone, the mouse picks only after it has
    moved since the wheel opened; a click commits.
-10. Preview = one fresh still of the chosen window (ScreenCaptureKit) when the slice is chosen; the last picture stays
+10. (Since decision 66: a still of every window, taken as the wheel opens.)
+    Preview = one fresh still of the chosen window (ScreenCaptureKit) when the slice is chosen; the last picture stays
     until the new one arrives, late answers dropped, no video stream. No Screen Recording or minimized → the app icon.
 11. Identity: bundle id `com.mac-dotfiles.roundel`, `~/Applications/Roundel.app`, LaunchAgent label the same. Signed with
     a keychain identity "Roundel Local Signing" when it exists, else ad-hoc; rebuilt only when the sources changed (hash in
@@ -274,7 +275,7 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
       test build does.
     - The Switcher class is 139 of the about 150 lines a type may have, so S7 puts the window actions in a new type
       (the S7 brief says how).
-42. (S6, 2026-12-12) The centre's picture as built:
+42. (S6, 2026-12-12) The centre's picture as built (replaced by decision 66: every window has its still now):
     - Core `PreviewRequests` (pure values) decides which still to take and what the centre shows meanwhile. App
       `WindowPreview` takes the stills with ScreenCaptureKit, and `CentreView` draws the slot. `WheelPanel` tells the
       preview when a wheel opens, what its centre shows (on show and on every redraw) and when it closes. The
@@ -676,6 +677,30 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
 65. (2026-12-12 ~17:25) A click on the menu-bar triangle asks macOS for Screen Recording (`CGRequestScreenCaptureAccess`),
     then opens the pane. Decision 43 had it never asked for, but macOS lists an app there only once it has asked: Akara
     opened the pane five times, and there was no Roundel to turn on.
+66. (2026-12-12 ~17:45, Akara: "А можно внутри каждого wheel показывать скриншот открытого окна ? или live не видео но
+    хотя бы понимать что открыто") Every slice shows a still of its window. He chose look 1 of three
+    (`config/roundel/prototype/slice-pictures.html`): small pictures, the wheel as big as before. This amends decision 10
+    (a still of the chosen window) and replaces decision 42's rules.
+    - The card has the window's own shape, fitted into 98 × 62 pt with up to 8 slices on the ring and into 74 × 46 pt with 9
+      to 12; the chosen one is a tenth larger. The app's icon is over its lower edge and the number on its corner. A card
+      has no "n/m" badge: the pictures tell an app's windows apart. A slice without a picture looks as before, and so does
+      the whole wheel without Screen Recording (its render is the same, byte for byte).
+    - Core's `WindowPictures` (← `PreviewRequests`): a wheel that opens takes one still of every window on its list, all at
+      once, the second page's too. The last pictures stay in memory, so the next wheel shows them at once, and each new
+      still replaces its own in place. An older still never replaces a newer one; a blank or failed one changes nothing;
+      a minimized window keeps the picture it had. A picture is let go when its window is closed, and all of them when
+      Screen Recording is taken away.
+    - The centre shows the same still, larger. A window without one shows its app's icon there at once (← decision 42: the
+      last window's picture stayed, under the new window's name).
+    - Measured with a test tool that has the permission, on 7 windows and a busy Mac: 130 to 250 ms for all stills at once,
+      230 to 310 ms one after the other, and about 45 ms before them for ScreenCaptureKit's window list. A window on another
+      desktop has its picture, which settles that open point of decision 42.
+    - The permission check takes 5 to 19 ms. It was made before the wheel's first frame; it is made after it now, off the
+      main thread.
+    - Decision 45's deadline is gone with the queue it protected: a still that never comes back leaves its window the picture
+      it had, and the next wheel asks again.
+    - UNCONFIRMED until Screen Recording is granted: the times in Roundel itself, macOS's capture indicator or a periodic
+      "continue to allow" prompt, and whether a switch gets slower while the stills are taken.
 
 ## Slices (one PR each, in order; briefs in `.claude/plans/roundel/`)
 - S1 core-wheel: slice geometry + paging + the test harness — gate `bash config/roundel/test.sh`
@@ -919,6 +944,15 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     Eight presses on 2026-12-12, 17:17 to 17:19: 30 to 75 ms.
   - ⌘Tab again right after a switch: the first press opens the wheel (decision 64).
   - A click on the menu-bar triangle puts Roundel in the Screen & System Audio Recording list (decision 65).
+- S10 pictures: a still of its window in every slice (decision 66) — gate + build + live check with Screen Recording.
+  On `feat/roundel-cmd-tab` (2026-12-12). S6's live gate is in it: the centre shows the same stills. The live gate:
+  - Each slice shows its window's picture. The next wheel has them all at once, and the new ones come in with no flicker.
+  - `preview: N stills in X ms` on every wheel, and a `no picture (…)` line for each window without one. Written down: a
+    window on Desktop 2, a minimized one, a hidden app's, Ghostty's see-through one.
+  - `hotkey: answered N ms` and `focus: done in X ms` stay as they were before the pictures, also on quick ⌘Tabs.
+  - macOS's screen-recording indicator, or a periodic "continue to allow" prompt, is written down.
+  - `ps -o %cpu=` shows 0.0 after 60 s idle.
+  - Without the permission: the icons, and the triangle in the menu bar.
 
 ## Risks
 - Focusing a window on the other desktop needs private SkyLight calls; S4 proves it live (fallback: activate the app and

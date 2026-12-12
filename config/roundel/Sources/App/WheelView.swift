@@ -1,9 +1,10 @@
 import AppKit
 
 /// The wheel: a dark glass ring with one slice per window of the page, the chosen slice lit by a blue wedge and a
-/// glowing rim, each slice's icon (SliceView) and the centre (CentreView) on top (S5, 2026-12-12). It draws one
-/// WheelPicture and keeps its views from one picture to the next, so a redraw changes only what changed, in place:
-/// cycling never flickers, and the slices move only when their count changes.
+/// glowing rim, each slice's content (SliceView) and the centre (CentreView) on top (S5, 2026-12-12). It draws one
+/// WheelPicture, with the pictures of its windows (decision 66), and keeps its views from one picture to the next, so a
+/// redraw changes only what changed, in place: cycling never flickers, and the slices move only when their count
+/// changes.
 ///
 /// The look spec is prototype/roundel-prototype.html, variant A2 (`wheelA2()`): a 500 pt square, the ring between the
 /// radii 112 and 236 (Settings). The prototype's y grows downward, this view's upward (AppKit, WheelGeometry).
@@ -13,6 +14,7 @@ import AppKit
 @MainActor
 final class WheelView: NSView {
     private var picture: WheelPicture?
+    private var windowPictures = WindowPictures<CGImage>()
     private var sliceViews: [SliceView] = []
     private let centreView = CentreView()
     private let iconOfApp: (pid_t) -> NSImage?
@@ -47,17 +49,30 @@ final class WheelView: NSView {
     func show(_ picture: WheelPicture) {
         if picture.slices.count != self.picture?.slices.count { placeSliceViews(for: picture.slices) }
         self.picture = picture
-
-        for (place, slice) in picture.slices.enumerated() {
-            sliceViews[place].show(slice, isChosen: place == picture.chosenSlice, icon: icon(of: slice.pid))
-        }
-        centreView.show(picture.centre, pageDots: picture.pageDots, icon: picture.centre.flatMap { icon(of: $0.pid) })
+        showWindows()
         needsDisplay = true
     }
 
-    /// The centre's picture slot changed (S6, 2026-12-12; WindowPreview): only the centre redraws.
-    func showCentrePicture(_ slot: PreviewSlot<CGImage>) {
-        centreView.showPicture(slot)
+    /// The windows' pictures changed (decision 66; WindowPreviews): only a slice and a centre whose own picture changed
+    /// redraw.
+    func showWindowPictures(_ windowPictures: WindowPictures<CGImage>) {
+        self.windowPictures = windowPictures
+        showWindows()
+    }
+
+    private func showWindows() {
+        guard let picture else { return }
+        for (place, slice) in picture.slices.enumerated() {
+            let isChosen = place == picture.chosenSlice
+            sliceViews[place].show(
+                slice, isChosen: isChosen, icon: icon(of: slice.pid), still: windowPictures.picture(of: slice.windowID),
+                pictureBox: Settings.slicePictureBox(sliceCount: picture.slices.count, isChosen: isChosen)
+            )
+        }
+        centreView.show(
+            picture.centre, pageDots: picture.pageDots, icon: picture.centre.flatMap { icon(of: $0.pid) },
+            still: windowPictures.picture(of: picture.centre?.windowID)
+        )
     }
 
     /// One box per slice, on the slice's point in the middle of the ring; boxes left over are hidden. Their places

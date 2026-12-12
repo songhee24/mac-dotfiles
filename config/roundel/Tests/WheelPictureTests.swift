@@ -75,6 +75,23 @@ private func wheel(_ list: [WindowEntry], chosen: Int?) -> OpenWheel {
     }
 }
 
+/// Each slice and the centre show the picture of their own window (decision 66).
+@Suite struct TheWindowOfAPicture {
+    @Test func eachSliceCarriesItsOwnWindow() {
+        // Page 2 of 14 windows: the 13th and the 14th, not the first two.
+        let picture = WheelPicture(of: wheel(windows(14), chosen: 13))
+
+        #expect(picture.slices.map(\.windowID) == [13, 14])
+        #expect(picture.centre?.windowID == 14)
+    }
+
+    @Test func anAppWithoutWindowsHasNoneInItsSlice() {
+        let picture = WheelPicture(of: wheel([window(10), appWithoutWindows("Notes", pid: 900)], chosen: 0))
+
+        #expect(picture.slices.map(\.windowID) == [10, nil])
+    }
+}
+
 @Suite struct TheSlicesBadges {
     @Test func aSliceHasABadgeOnlyWhenItsAppHasMoreThanOneWindow() {
         let list = [
@@ -109,18 +126,8 @@ private func wheel(_ list: [WindowEntry], chosen: Int?) -> OpenWheel {
         let picture = WheelPicture(of: wheel(list, chosen: 1))
 
         #expect(picture.centre == WheelPicture.Centre(
-            pid: 700, appName: "Ghostty", title: "notes — claude", windowID: 11, isMinimized: false
+            pid: 700, appName: "Ghostty", title: "notes — claude", windowID: 11
         ))
-    }
-
-    @Test func theCentreCarriesTheChosenWindowForItsPicture() {
-        // S6 (2026-12-12): the centre's picture is a still of this window; a minimized one shows its app's icon.
-        let list = [window(10), window(11, minimized: true)]
-
-        let picture = WheelPicture(of: wheel(list, chosen: 1))
-
-        #expect(picture.centre?.windowID == 11)
-        #expect(picture.centre?.isMinimized == true)
     }
 
     @Test func anAppWithoutWindowsInTheCentreHasNoWindowToPicture() {

@@ -1,8 +1,8 @@
 import CoreGraphics
 
 /// Whether a still shows anything (S6, 2026-12-12). ScreenCaptureKit may hand back a still with nothing in it for a
-/// window it cannot see: one on another desktop, or of a hidden app (UNCONFIRMED which, if any; the live gate says).
-/// The centre then shows the app's icon, as for a failed still (PreviewRequests).
+/// window it cannot see: one of a hidden app (UNCONFIRMED; a window on another desktop has its picture, measured
+/// 2026-12-12). Its window then keeps its last picture, as for a failed still (WindowPictures).
 enum StillCheck {
     /// The colour in a pixel word drawn as `layout` below: everything but its alpha byte.
     private static let colourBits: UInt32 = 0x00FF_FFFF

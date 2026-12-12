@@ -5,7 +5,7 @@ import ApplicationServices
 enum Permission {
     /// The key tap (S3); reading and focusing windows (S4).
     case accessibility
-    /// The window pictures in the wheel's centre (S6).
+    /// The window pictures on the wheel (S6, decision 66).
     case screenRecording
 
     /// Whether macOS grants it now. Neither check asks for it or shows anything.
@@ -33,7 +33,7 @@ enum Permission {
 /// the pane of the first one missing, Accessibility first (without it there is no wheel at all).
 ///
 /// 2026-12-12 (S6, as its brief asks): the item shows while Screen Recording is missing too, and names what is missing;
-/// the wheel works without it (decision 10: the centre shows the app's icon). Screen Recording is asked for only by a
+/// the wheel works without it (decision 10: it shows the apps' icons). Screen Recording is asked for only by a
 /// click on the item (decision 65), else only checked (CGPreflightScreenCaptureAccess). No notification tells of a
 /// change to it, and macOS asks to quit and reopen an app after granting it (UNCONFIRMED on macOS 27), so launch and a
 /// click are its checks, besides the Accessibility list's and, since the S6 review (LOW-1), each wheel's own as it
@@ -80,10 +80,10 @@ final class Permissions: NSObject {
         screenRecordingIsGranted = Permission.screenRecording.isGranted
         // 2026-12-12 (S4): this line is also the one-time note that, without Screen Recording, a window on another
         // desktop is listed under its app's name (macOS gives no window names then; WindowRules). S6: and that the
-        // centre shows the app's icon instead of the window's picture.
+        // wheel shows the apps' icons instead of the windows' pictures.
         log("permissions: Accessibility \(accessibilityIsGranted ? "granted" : "missing"), Screen Recording "
             + (screenRecordingIsGranted ? "granted"
-                : "not granted (the wheel works without it: the centre shows the app's icon, and windows on another "
+                : "not granted (the wheel works without it: it shows the apps' icons, and windows on another "
                 + "desktop show their app's name)"))
 
         accessibilityListObserver = DistributedNotificationCenter.default().addObserver(
@@ -109,7 +109,7 @@ final class Permissions: NSObject {
         onAccessibilityCheck()
     }
 
-    /// Screen Recording as a wheel found it on opening (S6 review LOW-1, 2026-12-12; WindowPreview): its own check,
+    /// Screen Recording as a wheel found it on opening (S6 review LOW-1, 2026-12-12; WindowPreviews): its own check,
     /// so a grant (with "Later", Roundel not restarted) takes the item away at the next ⌘Tab, and a revoke brings it
     /// back. ← Only launch, the Accessibility list's changes and a click checked it, so the item stayed after a grant.
     func screenRecordingChecked(isGranted: Bool) {

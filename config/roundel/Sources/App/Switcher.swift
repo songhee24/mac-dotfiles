@@ -112,9 +112,7 @@ final class Switcher {
     /// Any app quit, hid or came back, or a window W or M acted on changed: an open wheel reads its list again (D47).
     func listChanged() {
         guard state.isOpen else { return }
-        let windows = windowsInRecentOrder()
-        wheelPanel.listRefreshed(windowIDs: windows.compactMap(\.windowID)) // before the redraw's still (decision 45)
-        send(.listRefreshed(windows))
+        send(.listRefreshed(windowsInRecentOrder()))
     }
 
     func send(_ event: SwitcherEvent) {
@@ -147,13 +145,13 @@ final class Switcher {
             guard let wheel = state.openWheel else { return }
             let started = DispatchTime.now()
             let picture = WheelPicture(of: wheel)
-            wheelPanel.show(picture)
+            wheelPanel.show(picture, over: wheel.windows)
             // The key tap is on, so the keyboard waits for this step too, as for the focus step (S5 review LOW-1).
             // A new wheel looks up one icon per app on its page.
             log("show: drawn in \(String(format: "%.1f", Self.milliseconds(since: started))) ms "
                 + "(\(Set(picture.slices.map(\.pid)).count) icons)")
         case .redraw:
-            if let wheel = state.openWheel { wheelPanel.redraw(WheelPicture(of: wheel)) }
+            if let wheel = state.openWheel { wheelPanel.redraw(WheelPicture(of: wheel), over: wheel.windows) }
         case .hide:
             wheelPanel.hide()
             windowActions.wheelClosed()

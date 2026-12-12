@@ -4,10 +4,10 @@ import AppKit
 // the look check of S5 (2026-12-12) against the prototype (prototype/roundel-prototype.html, variant A2). The wheel's
 // views draw in `draw(_:)`, so `cacheDisplay` captures what the screen shows. Built and run by tools/render-wheel.sh.
 //
-// Arguments: <out.png> <chosen index> <window count> <centre: icon | picture>. With `picture` the centre shows a still
-// drawn here, never taken from the screen (S6, 2026-12-12): nothing here calls ScreenCaptureKit. The file reads in the
-// order of one render: the windows · the wheel ⌘Tab opens over them · the centre's picture · the screen under it · the
-// PNG.
+// Arguments: <out.png> <chosen index> <window count> <icon | picture>. With `picture` the windows have stills drawn here,
+// never taken from the screen (S6, 2026-12-12; since decision 66 in every slice): nothing here calls ScreenCaptureKit.
+// The last window has none, so its slice shows the icon. The file reads in the order of one render: the windows · the
+// wheel ⌘Tab opens over them · their pictures · the screen under it · the PNG.
 
 // MARK: - 1. His sample windows
 
@@ -31,7 +31,7 @@ guard arguments.count == 5, let chosen = Int(arguments[2]), let windowCount = In
       ["icon", "picture"].contains(arguments[4])
 else {
     FileHandle.standardError.write(
-        Data("usage: render-wheel <out.png> <chosen index> <window count> <centre: icon | picture>\n".utf8)
+        Data("usage: render-wheel <out.png> <chosen index> <window count> <icon | picture>\n".utf8)
     )
     exit(2)
 }
@@ -58,22 +58,23 @@ let iconsByPid = Dictionary(uniqueKeysWithValues: sampleApps.enumerated().map { 
 
 // MARK: - 2. The wheel ⌘Tab opens over them
 
-let wheel = OpenWheel(windows: Array(allWindows.prefix(windowCount)), chosenIndex: chosen, restingMouse: nil)
+let windows = Array(allWindows.prefix(windowCount))
+let wheel = OpenWheel(windows: windows, chosenIndex: chosen, restingMouse: nil)
 
-// MARK: - 3. The centre's picture
+// MARK: - 3. Their pictures
 
-/// A made-up still of a 1440 × 900 window, in the size and pixel layout WindowPreview takes one at: the centre slot's
-/// 124 × 78 points fitted to the window's shape, ×2, in ScreenCaptureKit's BGRA. A light window with its title bar and
-/// three buttons, a sidebar and some lines of text, over a soft gradient (S6, 2026-12-12).
-func sampleStill() -> CGImage? {
-    let (width, height) = (248, 155)
+/// A made-up still of a `width` × `height` pixel window, in the size and pixel layout WindowPreviews takes one at: the
+/// centre slot's 124 × 78 points fitted to the window's shape, ×2, in ScreenCaptureKit's BGRA. A window with its title
+/// bar and three buttons, a sidebar and some lines of text, over a soft gradient (S6, 2026-12-12); `page` and `pageEnd`
+/// are the gradient's colours (decision 66: a colour and a shape per window, so the slices tell apart).
+func sampleStill(width: Int, height: Int, page: UInt32, pageEnd: UInt32) -> CGImage? {
     guard let sRGB = CGColorSpace(name: CGColorSpace.sRGB),
           let context = CGContext(
               data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: sRGB,
               bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
           ),
           let body = CGGradient(
-              colorsSpace: sRGB, colors: [NSColor(rgb: 0xF7F8FB), NSColor(rgb: 0xDCE6F5)].map(\.cgColor) as CFArray,
+              colorsSpace: sRGB, colors: [NSColor(rgb: page), NSColor(rgb: pageEnd)].map(\.cgColor) as CFArray,
               locations: [0, 1]
           )
     else { return nil }
@@ -92,7 +93,7 @@ func sampleStill() -> CGImage? {
         context.fillEllipse(in: CGRect(x: 9 + CGFloat(place) * 15, y: titleBarTop - 16, width: 10, height: 10))
     }
     // Lines of text: the sidebar's short ones, the page's long ones.
-    context.setFillColor(NSColor(rgb: 0xB7BFCC).cgColor)
+    context.setFillColor(NSColor(rgb: 0x8C96A8).cgColor)
     for line in 0..<6 {
         let y = titleBarTop - titleBarHeight - 18 - CGFloat(line) * 18
         context.fill(CGRect(x: 10, y: y, width: 40, height: 6))
@@ -101,15 +102,19 @@ func sampleStill() -> CGImage? {
     return context.makeImage()
 }
 
-let centrePicture: PreviewSlot<CGImage>
-if arguments[4] == "picture" {
-    guard let still = sampleStill() else {
-        FileHandle.standardError.write(Data("render-wheel: no sample still\n".utf8))
-        exit(1)
-    }
-    centrePicture = .picture(still)
-} else {
-    centrePicture = .icon
+/// A full-screen window, a wide and low one, a tall one, then again, in six colours.
+let shapes = [(248, 155), (248, 120), (120, 156)]
+let pages: [(UInt32, UInt32)] = [
+    (0x1E2430, 0x0F141D), (0xF7F8FB, 0xDCE6F5), (0xD4EBC6, 0xA9D3A0), (0xFFFFFF, 0xF4EBD3), (0xE9F1FF, 0x9CC3FF),
+    (0xFFF6D6, 0xFFE08A),
+]
+// The same rules as in the app: each window on the list is asked for, and each answer is that window's picture.
+let opened = WindowPictures<CGImage>().opened(on: windows, screenRecordingIsGranted: arguments[4] == "picture")
+let pictures = opened.take.dropLast().enumerated().reduce(opened.state) { pictures, next in
+    let (shape, page) = (shapes[next.offset % shapes.count], pages[next.offset % pages.count])
+    return pictures.answered(
+        next.element, with: sampleStill(width: shape.0, height: shape.1, page: page.0, pageEnd: page.1)
+    )
 }
 
 // MARK: - 4. The screen under it
@@ -138,7 +143,7 @@ let overlay = WheelOverlay(wheelView: wheelView)
 overlay.frame = screen.bounds
 screen.addSubview(overlay)
 wheelView.show(WheelPicture(of: wheel))
-wheelView.showCentrePicture(centrePicture)
+wheelView.showWindowPictures(pictures)
 
 // MARK: - 5. The PNG, at 2x as on a Retina screen
 
@@ -158,7 +163,7 @@ screen.cacheDisplay(in: screen.bounds, to: bitmap)
 do {
     guard let png = bitmap.representation(using: .png, properties: [:]) else { throw CocoaError(.fileWriteUnknown) }
     try png.write(to: URL(fileURLWithPath: arguments[1]))
-    print("rendered: \(arguments[1]) (\(windowCount) windows, window \(chosen + 1) chosen, centre: \(arguments[4]))")
+    print("rendered: \(arguments[1]) (\(windowCount) windows, window \(chosen + 1) chosen, \(arguments[4]))")
 } catch {
     FileHandle.standardError.write(Data("render-wheel: could not write \(arguments[1]): \(error)\n".utf8))
     exit(1)

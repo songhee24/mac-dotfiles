@@ -160,3 +160,28 @@ private func isClose(_ a: CGPoint, _ b: CGPoint) -> Bool {
         #expect(WheelGeometry.fitted(CGSize(width: 0, height: 600), into: slot) == .zero)
     }
 }
+
+/// The window pictures on the ring (decision 66).
+@Suite struct PicturesOnTheRing {
+    @Test func theChosenPictureIsLargerAndNeverTouchesItsNeighbours() throws {
+        // Worked from the ring alone: each box around its slice's point in the middle of the ring (radius 174). The chosen
+        // one is between two resting ones, whatever the number of slices on the page.
+        for sliceCount in 2...Settings.slicesPerPage {
+            let chosen = Settings.slicePictureBox(sliceCount: sliceCount, isChosen: true)
+            let resting = Settings.slicePictureBox(sliceCount: sliceCount, isChosen: false)
+            #expect(chosen.width > resting.width)
+
+            for index in 0..<sliceCount {
+                let neighbour = (index + 1) % sliceCount
+                let boxes = try [(index, chosen), (neighbour, resting)].map { place, size in
+                    let angles = try #require(WheelGeometry.sliceAngles(index: place, sliceCount: sliceCount))
+                    let middle = WheelGeometry.point(atDegrees: angles.centre, radius: 174, centre: centre)
+                    return CGRect(
+                        x: middle.x - size.width / 2, y: middle.y - size.height / 2, width: size.width, height: size.height
+                    )
+                }
+                #expect(!boxes[0].intersects(boxes[1]), "slices \(index) and \(neighbour) of \(sliceCount)")
+            }
+        }
+    }
+}

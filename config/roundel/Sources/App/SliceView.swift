@@ -1,18 +1,23 @@
 import AppKit
 
-/// One slice of the wheel: its app's icon, its number under the icon and, for an app with more than one window, the
-/// "n/m" badge at the icon's top right (S5, 2026-12-12). The look spec is `wheelA2()`'s `items.forEach` loop.
+/// One slice of the wheel. With a picture of its window it shows that, as a card (SliceCard; decision 66, 2026-12-12).
+/// Without one, as every slice did before: its app's icon, its number under the icon and, for an app with more than one
+/// window, the "n/m" badge at the icon's top right (S5, 2026-12-12). The look spec of that is `wheelA2()`'s
+/// `items.forEach` loop.
 ///
 /// The view is a fixed box centred on the slice's point in the middle of the ring, and draws around that point; the
-/// chosen slice's icon is larger. WheelView places the box; a redraw that changes nothing here draws nothing.
+/// chosen slice's card or icon is larger. WheelView places the box; a redraw that changes nothing here draws nothing.
 @MainActor
 final class SliceView: NSView {
-    /// Big enough for the chosen icon with its badge above (to +34 pt) and its number below (to −29 pt).
-    static let side: CGFloat = 76
+    /// Big enough for the chosen card, 108 × 68 pt, with its number and its icon over its edges (← 76, for the chosen
+    /// icon with its badge and number). Two neighbours' boxes overlap; what they draw does not.
+    static let side: CGFloat = 128
 
     private var slice: WheelPicture.Slice?
     private var isChosen = false
     private var icon: NSImage?
+    private var still: CGImage?
+    private var pictureBox = CGSize.zero
 
     init() {
         super.init(frame: NSRect(x: 0, y: 0, width: Self.side, height: Self.side))
@@ -21,9 +26,13 @@ final class SliceView: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    func show(_ slice: WheelPicture.Slice, isChosen: Bool, icon: NSImage?) {
-        guard slice != self.slice || isChosen != self.isChosen || icon !== self.icon else { return }
+    /// `still` is the window's picture, nil without one; `pictureBox` is what its card is fitted into.
+    func show(_ slice: WheelPicture.Slice, isChosen: Bool, icon: NSImage?, still: CGImage?, pictureBox: CGSize) {
+        guard slice != self.slice || isChosen != self.isChosen || icon !== self.icon || still !== self.still
+            || pictureBox != self.pictureBox
+        else { return }
         (self.slice, self.isChosen, self.icon) = (slice, isChosen, icon)
+        (self.still, self.pictureBox) = (still, pictureBox)
         needsDisplay = true
     }
 
@@ -31,6 +40,12 @@ final class SliceView: NSView {
         guard let slice else { return }
         // The slice's point on the ring; the prototype's (x, y). Its y grows downward, so its "- 6" is "+ 6" here.
         let point = CGPoint(x: bounds.midX, y: bounds.midY)
+        if let still {
+            SliceCard.draw(
+                still, icon: icon, number: slice.number, isChosen: isChosen, pictureBox: pictureBox, around: point
+            )
+            return
+        }
         let iconSide = isChosen ? Look.chosenIconSide : Look.iconSide
 
         let iconBox = CGRect(
