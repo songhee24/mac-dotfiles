@@ -45,8 +45,8 @@ focusTracker.start()
 let windowFocus = WindowFocus(catalog: catalog)
 let windowActions = WindowActions(catalog: catalog)
 // One list is read now, for the first ⌘Tab: an app's first answer takes about 20 ms (measured 2026-12-12), and what it
-// says of its windows is there when it is late (decision 63).
-_ = catalog.windows()
+// says of its windows is there when it is late (decision 63). Its pictures are taken further down.
+let windowsAtStart = catalog.windows()
 
 // ⌘Tab reaches the switcher; while the wheel is open the key tap hears its keys and the wheel's panel its mouse; the
 // switcher turns the tap on and off and shows and hides the panel. The tap is made now, so the first ⌘Tab is quick;
@@ -69,6 +69,7 @@ windowActions.onResult = { switcher.listChanged() }
 // Each wheel checks Screen Recording as it opens (S6 review LOW-1, 2026-12-12): a grant or a revoke since the last
 // check shows in the menu-bar item at the next ⌘Tab.
 wheelPanel.onScreenRecordingChecked = { isGranted in permissions.screenRecordingChecked(isGranted: isGranted) }
+wheelPanel.takeFirstPictures(of: windowsAtStart)
 hotkey.start()
 
 app.run()

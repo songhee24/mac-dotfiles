@@ -110,15 +110,18 @@ enum WindowRules {
     ///   shows it (`isOrderedIn`), or its app is hidden, since ⌘H orders an app's windows out (UNCONFIRMED: decision
     ///   33's known limit, settled by the S4 live gate's ⌘H line), and (3) it is on some desktop (`isOnADesktop`). Its
     ///   title is its name, or its app's name without Screen Recording.
-    /// - A window only the server lists, on screen, is an overlay, since AX would list a real one. But an app in
-    ///   `lateApps` has not answered AX yet, so there it counts as a window (decision 63).
-    /// - The app passes the two private lookups; each is asked only when the checks before it have passed.
+    /// - So is one on screen that is not on the desktop in use (`isOnTheDesktopInUse`): for 0.3 s of each switch macOS
+    ///   slides from one desktop to the other, with the windows of both on screen (decision 68).
+    /// - Any other window only the server lists is an overlay, since AX would list a real one. But an app in `lateApps`
+    ///   has not answered AX yet, so there it counts as a window (decision 63).
+    /// - The app passes the three private lookups; each is asked only when the checks before it have passed.
     ///
     /// 2026-12-12 (S4 review H1) ← step (2) was not there: an ordered-out window that keeps its desktop (measured:
     /// Chrome's 1350 × 258 overlay on Desktop 2, a hidden Keychain panel) was listed as on another desktop, a ghost.
     static func merge(
         apps: [RunningApp], axWindows: [AXWindowInfo], lateApps: Set<pid_t>, serverWindows: [ServerWindowInfo],
-        isOrderedIn: (CGWindowID) -> Bool, isOnADesktop: (CGWindowID) -> Bool
+        isOnTheDesktopInUse: (CGWindowID) -> Bool, isOrderedIn: (CGWindowID) -> Bool,
+        isOnADesktop: (CGWindowID) -> Bool
     ) -> [WindowEntry] {
         let listedApps = Dictionary(
             apps.filter(listsWindows(of:)).map { ($0.pid, $0) }, uniquingKeysWith: { first, _ in first }
@@ -142,7 +145,7 @@ enum WindowRules {
             guard !windowIDsAXKnows.contains(window.windowID), let app = listedApps[window.pid],
                   couldBeAWindow(window)
             else { return nil }
-            if window.isOnScreen {
+            if window.isOnScreen, isOnTheDesktopInUse(window.windowID) {
                 return lateApps.contains(app.pid) ? entry(window, of: app, onAnotherDesktop: false) : nil
             }
             guard app.isHidden || isOrderedIn(window.windowID), isOnADesktop(window.windowID) else { return nil }

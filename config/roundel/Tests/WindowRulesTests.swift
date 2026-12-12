@@ -69,7 +69,8 @@ private func merged(
 ) -> [WindowEntry] {
     WindowRules.merge(
         apps: apps, axWindows: ax, lateApps: Set(late.map(\.pid)), serverWindows: server,
-        isOrderedIn: { !orderedOut.contains($0) }, isOnADesktop: { onADesktop.contains($0) }
+        isOnTheDesktopInUse: { _ in true }, isOrderedIn: { !orderedOut.contains($0) },
+        isOnADesktop: { onADesktop.contains($0) }
     )
 }
 
@@ -313,6 +314,7 @@ private func merged(
                 serverWindow(55, of: chrome),
                 serverWindow(56, of: chrome),
             ],
+            isOnTheDesktopInUse: { _ in true },
             isOrderedIn: { $0 != 55 },
             isOnADesktop: { windowID in
                 askedAbout.append(windowID)

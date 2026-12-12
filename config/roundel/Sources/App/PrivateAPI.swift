@@ -8,7 +8,8 @@ import Foundation
 /// looked up by name (dlsym) when first needed, so Roundel still starts when one is gone. A missing one is logged once
 /// and Roundel goes on with less:
 ///   - the SkyLight front calls: WindowFocus activates the app the public way;
-///   - the two desktop lookups: the merge counts every window-server window as ordered in and on a desktop;
+///   - the desktop lookups: the merge counts every window-server window as ordered in and on a desktop, and one on
+///     screen as on the desktop in use;
 ///   - the two system-hotkey calls: macOS's own switcher stays on and answers ⌘Tab, so the wheel never opens;
 ///   - `_AXUIElementGetWindow` has no public way at all: AX's windows have no ids and are skipped, so the list keeps
 ///     only the windows on other desktops, and the recent order holds only the windows Roundel itself switched to,
@@ -17,7 +18,7 @@ import Foundation
 ///   - `_AXUIElementCreateWithRemoteToken`: for a window on another desktop that Roundel has not seen on screen yet,
 ///     WindowFocus activates its app, and W, M and F do nothing.
 ///
-/// All ten were found by name on macOS 27.0.1 (2026-12-12). Their arguments are the ones open-source window managers
+/// All eleven were found by name on macOS 27.0.1 (2026-12-12). Their arguments are the ones open-source window managers
 /// rely on (yabai, MIT); the code here is written fresh (AltTab, which makes the same calls, is GPL-3).
 /// `SLSWindowIsOrderedIn`'s were read by the S4 review's probe: 1 for every real window, 0 for the hidden overlays.
 @MainActor
@@ -61,10 +62,25 @@ enum PrivateAPI {
     /// server still lists it, on no desktop. Unknown (the call is missing or fails) counts as yes, so a window on
     /// another desktop is never lost; the price is that a closed window may show.
     static func isOnADesktop(_ windowID: CGWindowID) -> Bool {
+        desktops(of: windowID).map { !$0.isEmpty } ?? true
+    }
+
+    /// The desktops the window is on, by macOS's numbers for them; nil when the call is missing or fails.
+    static func desktops(of windowID: CGWindowID) -> Set<Int>? {
         guard let mainConnectionID, let copySpacesForWindows,
               let spaces = copySpacesForWindows(mainConnectionID(), allSpaces, [NSNumber(value: windowID)] as CFArray)
-        else { return true }
-        return CFArrayGetCount(spaces.takeRetainedValue()) > 0
+        else { return nil }
+        return Set(spaces.takeRetainedValue() as? [Int] ?? [])
+    }
+
+    /// The desktop in use on each screen; nil when the call is missing or fails. While macOS slides to another desktop
+    /// the old one stays in use until the slide ends, about 0.4 s after the switch (measured 2026-12-12, decision 68;
+    /// the lookup above has an option for "current" desktops only, but during a slide it counts both).
+    static func desktopsInUse() -> Set<Int>? {
+        guard let mainConnectionID, let copyManagedDisplaySpaces,
+              let screens = copyManagedDisplaySpaces(mainConnectionID())?.takeRetainedValue() as? [[String: Any]]
+        else { return nil }
+        return Set(screens.compactMap { ($0["Current Space"] as? [String: Any])?["ManagedSpaceID"] as? Int })
     }
 
     // MARK: - Bringing one window to the front, on whichever desktop
@@ -122,6 +138,7 @@ enum PrivateAPI {
     private typealias MainConnectionID = @convention(c) () -> Int32
     private typealias WindowIsOrderedIn = @convention(c) (Int32, CGWindowID, UnsafeMutablePointer<UInt8>) -> Int32
     private typealias CopySpacesForWindows = @convention(c) (Int32, Int32, CFArray) -> Unmanaged<CFArray>?
+    private typealias CopyManagedDisplaySpaces = @convention(c) (Int32) -> Unmanaged<CFArray>?
     /// Public, but deprecated since macOS 10.9 and so not callable from Swift: looked up by name like the rest.
     private typealias GetProcessForPID = @convention(c) (pid_t, UnsafeMutablePointer<ProcessSerialNumber>) -> OSStatus
     private typealias SetFrontProcess = @convention(c) (
@@ -151,6 +168,9 @@ enum PrivateAPI {
     )
     private static let copySpacesForWindows = function(
         "SLSCopySpacesForWindows", in: skyLight, as: CopySpacesForWindows.self
+    )
+    private static let copyManagedDisplaySpaces = function(
+        "SLSCopyManagedDisplaySpaces", in: skyLight, as: CopyManagedDisplaySpaces.self
     )
     private static let setFrontProcess = function(
         "_SLPSSetFrontProcessWithOptions", in: skyLight, as: SetFrontProcess.self

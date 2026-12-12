@@ -34,7 +34,8 @@ final class WindowPreviews {
     // MARK: - A wheel opens, or its list is read again
 
     /// Without Screen Recording no ScreenCaptureKit call is made, as one could raise macOS's prompt; the wheel shows the
-    /// apps' icons (decision 10).
+    /// apps' icons (decision 10). Roundel calls this once as it starts, too: then the first wheel has its pictures at
+    /// once (decision 68).
     func wheelOpened(over windows: [WindowEntry]) {
         Task {
             let screenRecordingIsGranted = await Self.screenRecordingIsGranted()
@@ -69,6 +70,8 @@ final class WindowPreviews {
         Task {
             let windows = await Self.shareableWindows()
             let listed = Self.milliseconds(since: started)
+            // Empty only when the call failed; that says nothing of the windows.
+            if !windows.isEmpty { pictures = pictures.keepingPictures(ofOpen: Set(windows.keys)) }
             let stills = requests.map { request in
                 Task {
                     let still = await Self.still(of: request.windowID, from: windows)
@@ -84,8 +87,8 @@ final class WindowPreviews {
 
     // MARK: - ScreenCaptureKit
 
-    /// Every window on every desktop, on screen or not, as the wheel lists them (decision 5); without the desktop's
-    /// own windows (its picture and icons).
+    /// Every open window on every desktop, on screen or not, minimized and hidden ones too (measured 2026-12-12: the
+    /// window server's whole list, 109 of 109); without the desktop's own windows (its picture and icons).
     private static func shareableWindows() async -> [CGWindowID: SCWindow] {
         do {
             let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: false)

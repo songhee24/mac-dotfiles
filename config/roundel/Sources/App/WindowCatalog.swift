@@ -19,6 +19,7 @@ final class WindowCatalog {
         // 1. Every window the window server has, on every desktop. Read first (S4 review L1, decision 38): a window
         //    AX then lists that the server did not was opened in between, a real window, so the merge keeps it.
         let serverWindows = readServerWindows()
+        let desktopsInUseBefore = PrivateAPI.desktopsInUse()
         // 2. The running apps. AX is asked only for those whose windows the wheel lists: the regular apps that have
         //    not quit (Core's `listsWindows(of:)`).
         //    (← 2026-12-12, S7 review LOW-2: this line left out the apps that had quit itself, with
@@ -28,10 +29,19 @@ final class WindowCatalog {
         let (axWindows, lateApps) = axReader.windows(
             of: apps.filter(WindowRules.listsWindows(of:)), serverWindows: serverWindows, within: wait
         )
-        // 4. Merged by id. The two private lookups tell a window on another desktop from one the window server does
-        //    not show (an app's overlay, a window closed to the menu bar).
+        // 4. Merged by id. The private lookups tell a window on another desktop from one on the desktop in use, and
+        //    from one the window server does not show (an app's overlay, a window closed to the menu bar).
+        //    A slide to another desktop may end while the apps answer, so a desktop counts as in use only when it was
+        //    so before and after (decision 68).
+        let desktopsInUseAfter = PrivateAPI.desktopsInUse()
         let windows = WindowRules.merge(
             apps: apps, axWindows: axWindows, lateApps: lateApps, serverWindows: serverWindows,
+            isOnTheDesktopInUse: { windowID in
+                // Unknown counts as yes: what is on screen then counts as on this desktop.
+                guard let desktopsInUseBefore, let desktopsInUseAfter, let desktops = PrivateAPI.desktops(of: windowID)
+                else { return true }
+                return !desktops.isDisjoint(with: desktopsInUseBefore.intersection(desktopsInUseAfter))
+            },
             isOrderedIn: { PrivateAPI.isOrderedIn($0) }, isOnADesktop: { PrivateAPI.isOnADesktop($0) }
         )
         // 5. Last, every regular app with no window here (S7, decision 5).

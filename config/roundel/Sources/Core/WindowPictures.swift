@@ -20,8 +20,9 @@ struct StillRequest: Equatable {
 ///      changes nothing.
 ///   3. Pictures are kept from wheel to wheel, so the next wheel shows the last ones at once and its own stills replace
 ///      them in place (the global no-flicker rule). A window without one shows its app's icon.
-///   4. A picture is let go when its window is off the list, and every picture when Screen Recording is not granted.
-///      Without it no still is taken either: a ScreenCaptureKit call could raise macOS's prompt (decision 10).
+///   4. A picture is let go when its window is closed, and every picture when Screen Recording is not granted. Without
+///      it no still is taken either: a ScreenCaptureKit call could raise macOS's prompt (decision 10).
+///      (← Let go when its window was off the wheel's list, so one list without it cost a window its picture.)
 ///
 /// Each call returns a new value; the old one stays as it was.
 struct WindowPictures<Picture> {
@@ -68,17 +69,22 @@ struct WindowPictures<Picture> {
 
     /// The open wheel's list was read again (after an action key), or is its first.
     func refreshed(with windows: [WindowEntry]) -> Step {
-        let listed = Set(windows.compactMap(\.windowID))
         let toTake = canTakeStills
             ? windows.filter { !$0.isMinimized }.compactMap(\.windowID).filter { !taken.contains($0) }
             : []
         let requests = toTake.enumerated().map { StillRequest(id: lastID + 1 + $0.offset, windowID: $0.element) }
         return (
             WindowPictures(
-                kept: kept.filter { listed.contains($0.key) }, canTakeStills: canTakeStills, taken: taken.union(toTake),
-                lastID: lastID + requests.count
+                kept: kept, canTakeStills: canTakeStills, taken: taken.union(toTake), lastID: lastID + requests.count
             ),
             requests
+        )
+    }
+
+    /// These windows are open now, on the wheel's list or not: the pictures of all others are let go.
+    func keepingPictures(ofOpen windowIDs: Set<CGWindowID>) -> WindowPictures {
+        WindowPictures(
+            kept: kept.filter { windowIDs.contains($0.key) }, canTakeStills: canTakeStills, taken: taken, lastID: lastID
         )
     }
 

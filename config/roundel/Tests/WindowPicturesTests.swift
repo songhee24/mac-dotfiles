@@ -130,12 +130,19 @@ private func openWithPictures(_ windows: [WindowEntry], named name: String = "pi
 
 @Suite struct PicturesLetGo {
     @Test func aClosedWindowsPictureIsLetGo() {
-        let shown = openWithPictures([window(10), window(11)])
+        let windowTenClosed = openWithPictures([window(10), window(11)]).keepingPictures(ofOpen: [11, 12])
 
-        // Closed between two wheels, and closed from the open wheel (W).
-        #expect(open([window(11)], after: shown).state.picture(of: 10) == nil)
-        #expect(shown.refreshed(with: [window(11)]).state.picture(of: 10) == nil)
-        #expect(shown.refreshed(with: [window(11)]).state.picture(of: 11) == "picture of 11")
+        #expect(windowTenClosed.picture(of: 10) == nil)
+        #expect(windowTenClosed.picture(of: 11) == "picture of 11")
+    }
+
+    @Test func aWindowThatOneListLackedKeepsItsPicture() {
+        // Found live, 2026-12-12 (decision 68): a list read while macOS slid to another desktop lacked four windows, and
+        // the next wheel opened without their pictures.
+        let shown = openWithPictures([window(10), window(11)])
+        let listLackedIt = open([window(11)], after: shown).state
+
+        #expect(open([window(10), window(11)], after: listLackedIt).state.picture(of: 10) == "picture of 10")
     }
 
     @Test func takingScreenRecordingAwayLetsEveryPictureGo() {

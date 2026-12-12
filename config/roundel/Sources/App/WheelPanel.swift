@@ -9,8 +9,8 @@ import AppKit
 /// WindowPreviews which windows the wheel is over, when it opens and on every redraw, and hands the pictures it gets
 /// back to the wheel's views; the Switcher knows nothing of them.
 ///
-/// The file reads in the order of one wheel: made once, hidden · shown on the mouse's screen · redrawn · hidden ·
-/// the mouse (WheelOverlay).
+/// The file reads in the order of one wheel: made once, hidden · the first pictures · shown on the mouse's screen ·
+/// redrawn · hidden · the mouse (WheelOverlay).
 @MainActor
 final class WheelPanel {
     /// The mouse moved (with the wheel's centre) or clicked, as the switcher's event.
@@ -48,6 +48,11 @@ final class WheelPanel {
     }
 
     // MARK: - Shown, redrawn, hidden
+
+    /// Roundel has started: these windows' pictures are taken now, so the first wheel shows them at once (decision 68).
+    func takeFirstPictures(of windows: [WindowEntry]) {
+        previews.wheelOpened(over: windows)
+    }
 
     /// A wheel opens over `windows`: it is drawn first, then the panel covers the screen that holds the mouse.
     func show(_ picture: WheelPicture, over windows: [WindowEntry]) {

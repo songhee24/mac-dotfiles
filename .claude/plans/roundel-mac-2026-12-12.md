@@ -721,6 +721,20 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     - LOW, accepted: with an app already in front and no element found for its window on the other desktop, the switch does
       nothing; holding Space for half a second after it chose a window may open Spotlight (older; S9's live list).
     - ⏳ His OK: `Tests/WindowRulesTests.swift` has passed 400 lines too; a split is its own step.
+68. (2026-12-12 ~18:40, Akara: "sometimes it have oictures or not when open wheel fast") A wheel that opens right after a
+    switch to another desktop has all its windows, and each its picture.
+    - The cause, measured on 37 switches: macOS slides from one desktop to the other from about 0.13 to 0.4 s after the
+      switch. All that time the window server has the windows of both desktops on screen, while each app still tells AX of
+      the old desktop's only. "On screen, and AX does not list it" meant an overlay, so the coming desktop's windows fell
+      off the list, and Roundel threw their pictures away. The next wheel then started with icons.
+    - A window on screen that is not on the desktop in use is on another desktop now (`merge`'s `isOnTheDesktopInUse`).
+      The desktop in use is `SLSCopyManagedDisplaySpaces`'s "Current Space", which stays the old one until the slide ends.
+      The window lookup's own "current desktops" option counts both during a slide, so it cannot tell them apart.
+    - A slide may end while the apps answer, so a desktop counts as in use only when it was before and after that.
+    - Checked with a tool that switches desktops as Roundel does and reads the list for 0.8 s each time: 56 of 165 lists
+      lacked windows before, 0 of 128 after. The two new lookups take 0.1 and 0.03 ms; a list takes as long as before.
+    - A picture is let go when ScreenCaptureKit's list of open windows lacks its window (← when the wheel's list did).
+    - Roundel takes the first pictures as it starts, so the first wheel after a login or an install has them too.
 
 ## Slices (one PR each, in order; briefs in `.claude/plans/roundel/`)
 - S1 core-wheel: slice geometry + paging + the test harness — gate `bash config/roundel/test.sh`
@@ -979,6 +993,8 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
   - macOS's screen-recording indicator, or a periodic "continue to allow" prompt, is written down.
   - `ps -o %cpu=` shows 0.0 after 60 s idle.
   - Without the permission: the icons, and the triangle in the menu bar.
+  - ⌘Tab again within half a second of a switch to the other desktop: the wheel has every window, with its picture
+    (decision 68). The first wheel after Roundel starts has the pictures too.
 
 ## Risks
 - Focusing a window on the other desktop needs private SkyLight calls; S4 proves it live (fallback: activate the app and
