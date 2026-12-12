@@ -44,8 +44,10 @@ enum Permission {
 /// `git show 6283eff:config/roundel/Sources/App/Permissions.swift`.
 @MainActor
 final class Permissions: NSObject {
-    /// Accessibility was granted or taken away (decision 58: ⌘Tab then changes hands).
-    var onAccessibilityChange: @MainActor () -> Void = {}
+    /// Accessibility was checked: it may have been granted or taken away, and ⌘Tab then changes hands (decision 58).
+    /// Every check says so, not only one that finds a change: a press may have found the change first
+    /// (HotkeyTrigger.pressed), and the claim does nothing when all is in place.
+    var onAccessibilityCheck: @MainActor () -> Void = {}
 
     private var accessibilityIsGranted = false
     private var screenRecordingIsGranted = false
@@ -104,6 +106,7 @@ final class Permissions: NSObject {
 
     private func check() {
         update(accessibility: Permission.accessibility.isGranted, screenRecording: Permission.screenRecording.isGranted)
+        onAccessibilityCheck()
     }
 
     /// Screen Recording as a wheel found it on opening (S6 review LOW-1, 2026-12-12; WindowPreview): its own check,
@@ -118,8 +121,7 @@ final class Permissions: NSObject {
             return
         }
 
-        let accessibilityChanged = accessibilityNow != accessibilityIsGranted
-        if accessibilityChanged {
+        if accessibilityNow != accessibilityIsGranted {
             log("permissions: Accessibility \(accessibilityNow ? "granted" : "taken away")")
         }
         if screenRecordingNow != screenRecordingIsGranted {
@@ -127,7 +129,6 @@ final class Permissions: NSObject {
         }
         (accessibilityIsGranted, screenRecordingIsGranted) = (accessibilityNow, screenRecordingNow)
         showStatusItemWhileMissing()
-        if accessibilityChanged { onAccessibilityChange() }
     }
 
     /// The permissions missing now, Accessibility first.

@@ -58,7 +58,7 @@ final class Switcher {
         // 2. An open wheel: a Tab its key tap did not hear, so it counts as one (decision 59). While a password field
         //    is focused, macOS hides key presses from every tap, and Tab works only this way.
         //    ← 2026-12-12: it was dropped until the live check settled decision 28's table (row i: the tap heard all
-        //    26 Tabs, and Carbon reported none of them, so a Tab does not count twice).
+        //    26 Tabs, and Carbon reported none of them). One press can step twice only after a tap timeout.
         guard !state.isOpen else {
             log("hotkey: on an open wheel, so it is a Tab; "
                 + Self.describe(pressedAt: pressedAt, handledAt: GetCurrentEventTime(), tapOnSince: keyTap.onSince))

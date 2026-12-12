@@ -632,8 +632,8 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
       HID point; macOS's switcher goes off at the start, off again after an agent app turned it on and quit (a stand-in
       for AltTab), and on at SIGTERM (exit 0); after a hard kill it stays off until the next start, which claims it.
     - Re-check of fb9a581 (the same reviewer): APPROVE, all closed, 4 LOW. Three are texts (README, this plan's S9,
-      install.sh). The fourth goes into the next build: `checkNow` also calls `onAccessibilityChange`, for a revoke
-      that macOS did not tell Roundel about.
+      install.sh). The fourth: every check of Accessibility now claims ⌘Tab again (`onAccessibilityCheck`), not only one
+      that finds a change, since a press may have found the change first and given ⌘Tab back.
 
 ## Slices (one PR each, in order; briefs in `.claude/plans/roundel/`)
 - S1 core-wheel: slice geometry + paging + the test harness — gate `bash config/roundel/test.sh`

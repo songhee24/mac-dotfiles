@@ -46,7 +46,7 @@ let switcher = Switcher(
 )
 hotkey.onPress = { pressedAt in switcher.hotkeyPressed(at: pressedAt) }
 // Without Accessibility ⌘Tab goes back to macOS's own switcher, and with it to Roundel again (decision 58).
-permissions.onAccessibilityChange = { hotkey.claimCommandTab() }
+permissions.onAccessibilityCheck = { hotkey.claimCommandTab() }
 keyTap.onWheelKey = { event in switcher.send(event) }
 wheelPanel.onMouse = { event in switcher.send(event) }
 // macOS has answered an action key (S7, 2026-12-12): an open wheel reads its list again.
