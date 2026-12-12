@@ -1,4 +1,5 @@
 # Handover pointer (mac-dotfiles)
 
-Latest: 2026-12-12-roundel-marathon-handover.md (mac-work, 2026-12-12 09:2x — Roundel S1–S7 merged, S8 #9 waits on PR #1;
-live gates open)
+Latest: 2026-12-12-roundel-evening-handover.md (mac-work, 2026-12-12 20:42 — Roundel is on ⌘Tab with pictures, PR #11
+merged; one password window, one install and the live checks wait for Akara)
+Before it: 2026-12-12-roundel-marathon-handover.md (S1–S8)

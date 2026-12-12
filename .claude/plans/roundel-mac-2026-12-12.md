@@ -1,4 +1,6 @@
-> Status: 🚧 In progress — MARATHON (Akara's go 2026-12-12 ~01:40: "Go, marathon (Recommended)"); slices S1→S8 in order
+> Status: 🚧 In progress — MARATHON (Akara's go 2026-12-12 ~01:40: "Go, marathon (Recommended)"). S1 to S10 are built
+> and merged (S9 and S10: PR #11, main 0cbeded, 2026-12-12 20:41). Open: the live lines below without a ✅, and an install
+> of the last commit. State: `.claude/context/2026-12-12-roundel-evening-handover.md`
 
 # Roundel for Mac: Alt+Tab as a wheel (2026-12-12)
 
@@ -965,7 +967,7 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     minimized about a second later. The same with W (decision 46).
 - S8 packaging: install.sh, restore.sh, README, LaunchAgent — gate + install twice + idle CPU
   (2026-12-12: built, live gate open; the live-check commit ticks this line. Built on `feat/roundel-s8-packaging`,
-  which is `feat/clip-bridge` (PR #1, not merged) with main merged in, so its PR waits for #1 (decision 14). Decisions
+  which is `feat/clip-bridge` (PR #1) with main merged in (decision 14); both were merged on 2026-12-12. Decisions
   52–56. The away-mode gate (decision 37) ran twice:
   - 192 tests in 36 suites pass, and the renderer typechecks;
   - 16 of the 18 bundle checks pass (7 new: install.sh's steps), and only the two identity checks fail.
@@ -993,7 +995,8 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     moves to the printed `roundel-replaced` temp folder, a new `start:` line with a new build hash, and both
     permissions still hold. Undo the comment and install again (one more rebuild).
   - `ps -o %cpu= -p $(pgrep -x Roundel)` shows 0.0 after 60 s idle.
-  - ⌘Tab still opens AltTab, and clip-bridge still pastes a copied picture's path into Ghostty.
+  - clip-bridge still pastes a copied picture's path into Ghostty. (← "⌘Tab still opens AltTab": ⌘Tab is Roundel's since
+    decision 58.)
   - The `list:`, `show:` and `focus:` times under launchd stay within decision 32's 100 ms budget (decision 53).
   - The README's key table matches what the wheel does.
   - Only if he wants: removing Roundel alone means the three lines of restore.sh's Roundel block by hand.
@@ -1001,9 +1004,9 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     test run for Roundel. After it: no agent, Roundel in neither list, and the app, the log and the certificate still
     there; `bash install.sh` brings it back.
 - S9 cmd-tab: the wheel on ⌘Tab, macOS's own switcher hidden (decisions 58, 59) — gate + build + live key check.
-  On `feat/roundel-cmd-tab` (2026-12-12). The live gate, each line with its log lines:
+  Merged as PR #11, with S10 (2026-12-12). The live gate, each line with its log lines:
   - The start lines: `hotkey ⌘Tab: registered`, `macOS's own ⌘Tab switcher: turned off`, and `key tap: made` (macOS
-    lets Roundel have a tap at the HID point).
+    lets Roundel have a tap at the HID point). ✅ 2026-12-12 at each start, the last one at 19:19.
   - ⌘Tab opens the wheel, and macOS's own switcher never shows.
   - On the open wheel: Esc closes it and no Game Overlay shows; Space switches and no Spotlight shows; M minimizes the
     chosen window.
@@ -1020,8 +1023,8 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     ✅ Both held over the rebuild of 2026-12-12, 19:19.
   - A window on the other desktop: its desktop comes on screen (decision 62). ✅ 2026-12-12, 17:17 to 19:39: all 52 of his
     switches, each one confirmed in macOS's own log, 376 to 480 ms after the release. The check: `log show --info
-    --predicate 'process == "WindowServer" AND category == "packages"'` has "perform space switch for window <its id in hex>" and
-    "current space changed <old> -> <new>". Two windows of one app, one on each desktop: each can be chosen.
+    --predicate 'process == "WindowServer" AND category == "packages"'` has "perform space switch for window <its id in
+    hex>" and "current space changed <old> -> <new>". Two windows of one app, one on each desktop: each can be chosen.
   - `hotkey: answered N ms after the press` stays under about 100 ms, also while the Mac builds something (decision 63).
     Eight presses on 2026-12-12, 17:17 to 17:19: 30 to 75 ms. With pictures and the bigger wheel, nine at 19:39: 31 to
     67 ms, and 123 ms for the first one after Roundel started.
@@ -1034,7 +1037,7 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     (decision 67).
   - Space held for a second after it chose a window: whether Spotlight opens (decision 67).
 - S10 pictures: a still of its window in every slice (decision 66) — gate + build + live check with Screen Recording.
-  On `feat/roundel-cmd-tab` (2026-12-12). S6's live gate is in it: the centre shows the same stills. The live gate:
+  Merged as PR #11 (2026-12-12). S6's live gate is in it: the centre shows the same stills. The live gate:
   - Each slice shows its window's picture. The next wheel has them all at once, and the new ones come in with no flicker.
     ✅ 2026-12-12 19:39, nine wheels of six windows. His words: "yes seems now all good", to "Is the size right?" and
     "Does every slice have its picture?" (decisions 68 and 69). The log agrees for the eight after the first: each had a
@@ -1052,6 +1055,9 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
   - Without the permission: the icons, and the triangle in the menu bar.
   - ⌘Tab again within half a second of a switch to the other desktop: the wheel has every window, with its picture
     (decision 68). The first wheel after Roundel starts has the pictures too.
+    ✅ 2026-12-12 19:39: the first one, and the eight after it, each opened 0.50 to 0.81 s after a switch, had all six
+    windows and all six pictures. None of them fell into the slide itself (0.13 to 0.4 s after a switch); there only the
+    test tool has read lists (0 of 128 incomplete).
 
 ## Risks
 - Focusing a window on the other desktop needs private SkyLight calls; S4 proves it live (fallback: activate the app and
