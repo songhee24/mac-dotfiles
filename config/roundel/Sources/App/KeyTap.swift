@@ -20,14 +20,17 @@ final class KeyTap {
     /// On from the hotkey until the wheel closes (a quick ⌘Tab: on and off inside the hotkey); the Switcher does both.
     private(set) var isOn = false
     /// When the tap last went on, on Carbon's event clock (seconds since startup), the clock of the hotkey's event
-    /// time too: a hotkey dropped on an open wheel is logged against it (decision 28).
+    /// time too: a hotkey on an open wheel is logged against it (decision 28).
     private(set) var onSince: TimeInterval?
     /// Whether macOS still has the tap: a tap whose port it has made invalid hears nothing (S3 re-check F3b).
     var portIsValid: Bool { tap.map { CFMachPortIsValid($0) } ?? false }
 
-    /// Whether ⌘ is held now, as the login session sees it.
+    /// Whether ⌘ is held now on the keyboard itself, the same events the tap hears (decision 59): a release before the
+    /// tap was on shows here, a later one reaches the tap.
+    /// ← 2026-12-12: `.combinedSessionState`, which also counts a ⌘ held over remote control. The tap never hears that
+    /// one released, so the wheel would stay open; now a remote ⌘Tab switches to the previous window at once.
     static func holdKeyIsDown() -> Bool {
-        CGEventSource.flagsState(.combinedSessionState).contains(HoldKey.eventFlag)
+        CGEventSource.flagsState(.hidSystemState).contains(HoldKey.eventFlag)
     }
 
     // MARK: - Made, off
@@ -135,11 +138,11 @@ final class KeyTap {
 
     /// macOS turns a tap off when its callback was too slow, or on user input. An open wheel still needs it.
     private func turnBackOn(after reason: CGEventType) {
-        // Roundel's own turnOff, as the wheel closes, is reported here too, as `user input` (seen live, 2026-12-12;
-        // ← the log called each one macOS's).
-        guard isOn else { return }
+        // Roundel's own turnOff is reported here too, a moment later (seen live, 2026-12-12; ← the log called each one
+        // macOS's). The wheel has closed by then, or its tap is on again for the next one.
+        guard isOn, let tap, !CGEvent.tapIsEnabled(tap: tap) else { return }
         log("key tap: turned off by macOS (\(reason == .tapDisabledByTimeout ? "timeout" : "user input"))")
-        guard let tap, CFMachPortIsValid(tap), enable(tap) else {
+        guard CFMachPortIsValid(tap), enable(tap) else {
             // 2026-12-12 (S3 review L5): an open wheel that cannot hear its keys closes without switching; Esc
             // switches to nothing, while a guessed ⌘ release would switch to a window that was never picked.
             log("key tap: would not come back on, so the open wheel closes")

@@ -181,14 +181,14 @@ fi
 say "Start"
 # By path: right after brew moves an app in, LaunchServices may not know its name yet ("Unable to find application").
 # 2026-12-12 ← was: for app in OmniWM AltTab Stats. OmniWM is off since 2026-10-08: starting it here tiled every
-# window on each run. AltTab holds Command+Tab, which is Roundel's now (decision 58 of the Roundel plan), and only one
-# app can hold it. Both stay installed. Bring one back: add it to this loop (AltTab: README > Roundel first).
+# window on each run. AltTab answers Command+Tab, which is Roundel's now (decision 58 of the Roundel plan): with both
+# running, both open. Both apps stay installed. Bring one back: add it to this loop (AltTab: README > Roundel first).
 for app in Stats; do open "/Applications/$app.app" || echo "   could not open $app"; done
 cat <<'EOF'
 Done. Allow the permissions macOS asks for (System Settings > Privacy & Security):
   OmniWM  - Device Control and Data Access + Input Monitoring (Screen Recording optional: Overview thumbnails)
-  AltTab  - not started: Roundel has Command+Tab, and only one app can hold it. If AltTab runs, quit it and turn off
-            its "Start at login"; Roundel then takes Command+Tab by itself
+  AltTab  - not started: Roundel answers Command+Tab now, and with both running both open. If AltTab runs, quit it and
+            turn off its "Start at login"
   clip-bridge - if macOS asks to let it paste from other apps, allow it (it reads a copied picture to save it as a file)
   Roundel - Device Control and Data Access (it asks once) + Screen & System Audio Recording (window pictures; it never
             asks: add ~/Applications/Roundel.app with +). A menu-bar triangle shows while one is missing; click it.

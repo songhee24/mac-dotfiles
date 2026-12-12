@@ -147,7 +147,7 @@ enum PrivateAPI {
         _ name: String, in library: UnsafeMutableRawPointer?, as type: Function.Type
     ) -> Function? {
         guard let library, let symbol = dlsym(library, name) else {
-            log("private call \(name): not found on this macOS, so Roundel takes the public way")
+            log("private call \(name): not found on this macOS, so Roundel does without it")
             return nil
         }
         return unsafeBitCast(symbol, to: type)

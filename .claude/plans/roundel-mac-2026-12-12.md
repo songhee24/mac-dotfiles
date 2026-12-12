@@ -589,11 +589,12 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
       (measured on 27.0.1: status 0, and they stay off after the process that did it has ended).
     - ⌘Tab is never dead: macOS's switcher goes on again when Accessibility is missing, and on SIGTERM (`launchctl
       bootout`: install.sh, restore.sh). After a crash launchd starts Roundel again, and it claims ⌘Tab.
-    - One place names the held key (`HoldKey`, Core); one small type says who answers ⌘Tab (`CommandTabOwner`, Core).
-    - AltTab registers ⌘Tab as a shared key (read in its source, `KeyboardEvents.swift`), Roundel as an exclusive one.
-      A probe on an unused key: exclusive after shared gets status 0, and Apple's header says the shared one is then
-      silent. So Roundel answers also while AltTab runs (UNCONFIRMED with the real AltTab). install.sh no longer
-      starts AltTab; its start at login is his to turn off.
+    - One place names the held key (`HoldKey`).
+    - Roundel's ⌘Tab is a shared hotkey, as AltTab's is (read in its source, `KeyboardEvents.swift`). macOS refuses an
+      exclusive one (-9878), also while its own switcher is off (measured twice, by the review and by the session). So
+      with AltTab running both would open: install.sh no longer starts AltTab, and its start at login must go off.
+      (← the first build asked for an exclusive one, after a probe on an unused key, where macOS allows it: it would
+      never have opened the wheel. The review found it before any install.)
     - Reversible: the three values in `HoldKey.swift`, `claimCommandTab` without the system-hotkey calls, AltTab back in
       install.sh's loop.
 59. (2026-12-12 ~14:30, found while checking what else ⌘ changes) Two fixes that the held ⌘ needs:
@@ -610,6 +611,26 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     moves an `<app>.new` left by a stopped build into a `roundel-interrupted` temp folder before it builds. The left-over
     holds codesign's half-written `Roundel.cstemp`; built over, codesign exits 0 but seals that file and then removes it,
     so `codesign --verify --strict` fails and every later install builds again. test.sh checks it (red without the fix).
+61. (2026-12-12 ~15:00, the review of decisions 58–60: a separate Opus review, "fix first": 2 HIGH, 3 MEDIUM, 4 LOW)
+    - HIGH-1: the shared hotkey (decision 58, its fourth point).
+    - HIGH-2: an app that has ended is heard from `NSWorkspace.runningApplications` (KVO). macOS sends no
+      `didTerminateApplicationNotification` for agent apps, and AltTab, which turns macOS's switcher on again as it
+      quits, is one.
+    - MEDIUM-1: ⌘ is read from `.hidSystemState`, the keyboard itself, as the tap hears it. `.combinedSessionState` also
+      counts a ⌘ held over remote control (a Chrome Remote Desktop host runs on this Mac), whose release the tap never
+      hears. A remote ⌘Tab is now a quick switch to the previous window (UNCONFIRMED live).
+    - MEDIUM-2, a choice: ⌘⇧Tab with no open wheel does nothing. macOS's own is off with ⌘Tab, and AltTab's ⇧ also works
+      only while it is open. A second hotkey that opens the wheel one step back would change that. README says it.
+    - MEDIUM-3, a known limit: in a password field Q and W reach the app in front. README says it. AltTab registers
+      hotkeys for its keys while it is open; Roundel can do the same if he meets this.
+    - LOW: every normal quit gives ⌘Tab back, not only SIGTERM (which is now a normal quit); a press that finds
+      Accessibility gone gives it back too; words that were no longer true; `CommandTabOwner` is gone, since with a shared
+      hotkey it said one `&&`; `HoldKey` moved from Core to App, the only place that uses it, so it needs no copied
+      number and no test.
+    - Checked with the real HotkeyTrigger and KeyTap in a small test program on his Mac (Accessibility came from the
+      terminal; no key was pressed): the hotkey registers (status 0) and macOS lets a normal program have a tap at the
+      HID point; macOS's switcher goes off at the start, off again after an agent app turned it on and quit (a stand-in
+      for AltTab), and on at SIGTERM (exit 0); after a hard kill it stays off until the next start, which claims it.
 
 ## Slices (one PR each, in order; briefs in `.claude/plans/roundel/`)
 - S1 core-wheel: slice geometry + paging + the test harness — gate `bash config/roundel/test.sh`
@@ -837,9 +858,12 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
   - On the open wheel: Esc closes it and no Game Overlay shows; Space switches and no Spotlight shows; M minimizes the
     chosen window.
   - In a password field: each ⌘Tab gives a `hotkey: on an open wheel, so it is a Tab` line and steps once, and letting
-    go of ⌘ switches.
+    go of ⌘ switches. Q and W go to the app in front (a throwaway window only).
   - After `launchctl bootout` macOS's own switcher answers ⌘Tab again; after `bash install.sh` the wheel does.
-  - At the next login, with AltTab started by its own agent too: the wheel answers (decision 58's UNCONFIRMED point).
+  - Twenty quick ⌘Tabs: each switches, and no wheel stays open (decision 61, MEDIUM-1).
+  - AltTab opened beside Roundel and quit again: the log says `macOS's own ⌘Tab switcher: turned off`, and ⌘Tab opens
+    the wheel (decision 61, HIGH-2).
+  - Accessibility off and on in System Settings: macOS's own switcher answers, then the wheel again.
   - Both permissions hold after this rebuild (decision 17's open point).
 
 ## Risks

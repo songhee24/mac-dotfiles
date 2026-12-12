@@ -15,8 +15,8 @@ import Carbon.HIToolbox
 /// (← S3: every effect was only a log line, and the list came from a closure that main.swift filled with placeholder
 /// windows: `git show bdd1911:config/roundel/Sources/App/Switcher.swift`.)
 ///
-/// The file reads in the order of one ⌘Tab: the hotkey (Accessibility, the drop, the tap) · the list · reduce · the
-/// effects.
+/// The file reads in the order of one ⌘Tab: the hotkey (Accessibility, an open wheel, the tap) · the list · reduce ·
+/// the effects.
 @MainActor
 final class Switcher {
     private var state: SwitcherState = .closed
@@ -58,7 +58,7 @@ final class Switcher {
         // 2. An open wheel: a Tab its key tap did not hear, so it counts as one (decision 59). While a password field
         //    is focused, macOS hides key presses from every tap, and Tab works only this way.
         //    ← 2026-12-12: it was dropped until the live check settled decision 28's table (row i: the tap heard all
-        //    26 Tabs, and Carbon reported none of them, so no Tab counts twice).
+        //    26 Tabs, and Carbon reported none of them, so a Tab does not count twice).
         guard !state.isOpen else {
             log("hotkey: on an open wheel, so it is a Tab; "
                 + Self.describe(pressedAt: pressedAt, handledAt: GetCurrentEventTime(), tapOnSince: keyTap.onSince))
@@ -82,8 +82,8 @@ final class Switcher {
         if !state.isOpen { keyTap.turnOff() }
     }
 
-    /// The times of a dropped hotkey, all on Carbon's event clock: pressed, handled (now) and the tap's on time
-    /// (decision 28). The press-to-tap gap alone cannot tell a Tab the tap missed from one heard twice, since Carbon
+    /// The times of a hotkey on an open wheel, all on Carbon's event clock: pressed, handled (now) and the tap's on
+    /// time (decision 28). The press-to-tap gap alone cannot tell a Tab the tap missed from one heard twice, since Carbon
     /// may stamp a queued press on arrival: the press was heard twice only when the tap's `tab` line is next to it
     /// (rows ii and iii; S3 re-check F1, 2026-12-12).
     private static func describe(

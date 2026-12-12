@@ -47,7 +47,7 @@ private func chosenIndex(_ state: SwitcherState) -> Int? {
         #expect(effects == [.hide])
     }
 
-    @Test func aHotkeyWithOptionAlreadyUpFocusesThePreviousWindowAtOnceAndNeverShows() {
+    @Test func aHotkeyWithCommandAlreadyUpFocusesThePreviousWindowAtOnceAndNeverShows() {
         let list = windows(5)
 
         let (state, effects) = reduce(.closed, .hotkey(windows: list, holdKeyIsDown: false, mouse: mouseAtOpen))
@@ -56,7 +56,7 @@ private func chosenIndex(_ state: SwitcherState) -> Int? {
         #expect(effects == [.focus(list[1])])
     }
 
-    @Test func aHotkeyWithOptionAlreadyUpAndNoWindowsDoesNothing() {
+    @Test func aHotkeyWithCommandAlreadyUpAndNoWindowsDoesNothing() {
         let (state, effects) = reduce(.closed, .hotkey(windows: [], holdKeyIsDown: false, mouse: mouseAtOpen))
 
         #expect(state == .closed)
@@ -226,7 +226,7 @@ private func chosenIndex(_ state: SwitcherState) -> Int? {
 }
 
 @Suite struct EndingTheSwitch {
-    @Test func releasingOptionFocusesTheChosenWindowThenHides() {
+    @Test func releasingCommandFocusesTheChosenWindowThenHides() {
         let list = windows(5)
 
         let (state, effects) = reduce(after([.tab], from: opened(list)), .holdKeyReleased)
@@ -235,7 +235,7 @@ private func chosenIndex(_ state: SwitcherState) -> Int? {
         #expect(effects == [.focus(list[2]), .hide])
     }
 
-    @Test func aClickAndSpaceCommitLikeReleasingOption() {
+    @Test func aClickAndSpaceCommitLikeReleasingCommand() {
         let list = windows(5)
 
         #expect(reduce(opened(list), .click).effects == [.focus(list[1]), .hide])

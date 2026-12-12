@@ -17,15 +17,15 @@ ROUNDEL_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 CLT=/Library/Developer/CommandLineTools
 # The same compiler and language mode as build.sh; the App files are only the wheel's views (no main.swift).
 # 2026-12-12 (S6): WheelPanel.swift (which holds WheelOverlay) now owns a WindowPreview, so WindowPreview.swift and
-# what it uses, Permissions.swift and Log.swift, are compiled in too. They are never run here: the renderer makes no
-# WheelPanel, so nothing calls ScreenCaptureKit or checks a permission.
+# what it uses, Permissions.swift and Log.swift (with HoldKey.swift, the key it names), are compiled in too. They are
+# never run here: the renderer makes no WheelPanel, so nothing calls ScreenCaptureKit or checks a permission.
 SOURCES=(
     "$ROUNDEL_DIR"/Sources/Core/*.swift
     "$ROUNDEL_DIR/Sources/App/WheelDrawing.swift" "$ROUNDEL_DIR/Sources/App/WheelPanel.swift"
     "$ROUNDEL_DIR/Sources/App/WheelView.swift" "$ROUNDEL_DIR/Sources/App/SliceView.swift"
     "$ROUNDEL_DIR/Sources/App/CentreView.swift"
     "$ROUNDEL_DIR/Sources/App/WindowPreview.swift" "$ROUNDEL_DIR/Sources/App/Permissions.swift"
-    "$ROUNDEL_DIR/Sources/App/Log.swift"
+    "$ROUNDEL_DIR/Sources/App/Log.swift" "$ROUNDEL_DIR/Sources/App/HoldKey.swift"
     "$ROUNDEL_DIR/tools/render-wheel/main.swift"
 )
 
