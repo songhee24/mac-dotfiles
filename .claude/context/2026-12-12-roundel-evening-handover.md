@@ -1,4 +1,4 @@
-# Roundel for Mac: evening handover (2026-12-12 20:42, mac-work)
+# Roundel for Mac: evening handover (2026-12-12 20:42, updated 22:58, mac-work)
 
 > Session `mac-app-switcher-setup`. Plan: `.claude/plans/roundel-mac-2026-12-12.md` (decision log D1–D72). The morning's
 > handover, `2026-12-12-roundel-marathon-handover.md`, has the S1–S8 story. Builders and reviewers: Opus only (his
@@ -9,19 +9,19 @@
   and the wheel is 620 pt wide. Akara tried it at 19:39: "yes seems now all good".
 - Branch `feat/roundel-cmd-tab` (D58–D72) is PR #11 and was merged into main as 0cbeded (20:41). Its reviewer, a separate
   Opus agent, approved the last commit with code in it (f728693) and found four wrong sentences, corrected in fe9a6be.
-- The installed build is 420e1f2 (`start: Roundel, build b79f0cd661d5`), the one he tried. The last commit (f728693: tests,
-  texts, and "an unreadable answer counts as unknown") is not installed: signing needs him at the Mac.
-- The gate on 420e1f2: exit 0, 213 tests, 27 checks. On f728693: 220 tests and 25 checks; the 2 left are the
-  certificate's.
+- Installed: the merged code (`start: Roundel, build c34200c99e06`, 22:55), both permissions granted, one copy running.
+  His first wheels on it answered in 72 and 48 ms. (← 20:42: 420e1f2 was installed, the build he tried at 19:39.)
+- The full gate on the merged code: exit 0, 220 tests in 40 suites, 27 checks (22:54). (← 20:42: 25 checks; the
+  certificate's 2 waited for his password.)
 - Live, from the log and macOS's own log: all 52 of his switches to the other desktop (17:17 to 19:39) changed the
   desktop, 376 to 480 ms after the release; nine wheels at 19:39: the first answered in 123 ms, the others in 31 to 67;
   Roundel at rest: 0 % CPU and 10 MB.
 
 ## Blocked on me (Akara)
-1. **The password window on your Mac** (codesign, "Roundel Local Signing") is from this session's gate. Type your login
-   password and click **Always Allow**, not Allow: Allow holds for one signature, so macOS asked you 51 times today.
-   "Always Allow" lets any program on this Mac that runs `codesign` use this one key. **Deny** breaks nothing: the installed
-   wheel keeps working. After "Always Allow", once: `bash config/roundel/test.sh`, then install (How to resume, 3).
+1. **Optional: "Always Allow".** Every signed build (the full gate, an install) asks for your login password. You
+   answered all 54 windows of 2026-12-12 with **Allow**, which holds for one signature. **Always Allow**, clicked once,
+   should end them (UNCONFIRMED until clicked); it lets any program on this Mac that runs `codesign` use this one key.
+   Your choice: nothing waits for it.
 2. **Live checks that need your hands** (each is a line in the plan's S9 and S10 lists; read the log after it):
    - With ⌘ held on the open wheel: Esc closes it, Space switches (no Spotlight, also when held a second), M minimizes.
    - ⌘Tab inside a password field; twenty quick ⌘Tabs in a row.
@@ -44,8 +44,7 @@
    turns it on again). If ⌘Tab ever does nothing at all: `launchctl kickstart -k gui/$(id -u)/com.mac-dotfiles.roundel`.
 
 ## Next
-When the password window is answered: the full gate (exit 0, 220 tests, 27 checks), then install the last commit and see
-both permissions in the log's `permissions:` line. After the live checks: tick each line in the plan, flip its status to
+After the live checks: tick each line in the plan, flip its status to
 ✅, and move the prototypes off main (plan 16b).
 
 ## Changed
@@ -79,9 +78,12 @@ One ⌘Tab now, as merged:
   a failed switch (checked on all six such cases).
 - **The icons' blurred shadow** cost more than the rest of the first frame; one shared pre-blurred image halved it
   (6 windows: 10 → 5.4 ms).
+- **At the 22:55 start two Chrome windows on the other desktop had no picture** (-3811), 24 s after the last desktop
+  switch, so not in a slide. His first wheel, a minute later, showed their icons for 0.17 s, then their pictures.
+  UNCONFIRMED why the start's stills failed.
 - **Wrong statements of this session, corrected:** "installed, no password asked" at 19:20 (the install and its gate
-  asked him four times), "signing asks for no password" in the memory note, and "macOS asked 28 times today" at 20:28 (it was 51). The first two
-  were never checked; the third counted from 13:27 only.
+  asked him four times), "signing asks for no password" in the memory note, and "macOS asked 28 times today" at 20:28
+  (it was 51). The first two were never checked; the third counted from 13:27 only.
 - **Things this session changed on the Mac that it did not create:** his desktops were switched by test tools while he
   was idle (18:44 to 18:53); an invisible test panel came and went 19:07 to 19:17; the installed Roundel.app was
   replaced several times (old bundles in temp folders).
