@@ -3,7 +3,8 @@
 # official Homebrew casks. Raycast was part of it, off for now (see APPS). Idempotent.
 #   - First run only: saves a snapshot of the Mac as it was (~/.mac-dotfiles-snapshot/) for restore.sh.
 #   - Then installs the apps, copies the saved settings from config/ (if any), adds the OmniWM scratchpad helper
-#     (LaunchAgent, 2026-10-08) and clip-bridge (LaunchAgent, 2026-11-28), and starts the apps.
+#     (LaunchAgent, 2026-10-08), clip-bridge (LaunchAgent, 2026-11-28) and Roundel (the Option+Tab wheel, LaunchAgent,
+#     2026-12-12), and starts AltTab and Stats. OmniWM is installed but not started (2026-12-12, see "Start").
 # Undo everything: bash restore.sh      Save your tuned settings into this repo: bash save.sh
 set -euo pipefail
 REPO=$(cd "$(dirname "$0")" && pwd)
@@ -129,15 +130,72 @@ fi
 defaults write com.apple.screencapture show-thumbnail -bool false
 killall SystemUIServer 2> /dev/null || true
 
+# 2026-12-12: Roundel - hold Option and press Tab: every window as a wheel (config/roundel; the plan with every
+# decision: .claude/plans/roundel-mac-2026-12-12.md). Built here into ~/Applications, so the repo holds no binary.
+say "Roundel: Option+Tab shows every window as a wheel (LaunchAgent)"
+ROUNDEL_LABEL=com.mac-dotfiles.roundel
+ROUNDEL_APP="$HOME/Applications/Roundel.app"
+ROUNDEL_AGENT="$HOME/Library/LaunchAgents/$ROUNDEL_LABEL.plist"
+mkdir -p "$HOME/Applications"
+# install-app.sh puts a current Roundel.app there. It rebuilds only when the sources changed (`build.sh --check`
+# compares the hash sealed in the bundle), so an unchanged bundle keeps the permissions macOS gave it and the signing
+# key is not asked for; a failed build leaves the old bundle, and a Roundel running keeps running. Every run restarts
+# the agent. (← 2026-12-12, S8 review: these steps were the function install_new_roundel here, called after ||, where
+# set -e is off, so each step needed its own `|| return 1`. install-app.sh runs them under a set -e of its own.)
+if bash "$REPO/config/roundel/install-app.sh" "$ROUNDEL_APP"; then
+  # ProcessType Interactive: without it launchd throttles an agent's CPU and I/O (man launchd.plist), and Roundel
+  # holds the keyboard while it reads the window list (a 100 ms budget, decision 32 of the plan).
+  cat > "$ROUNDEL_AGENT" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>$ROUNDEL_LABEL</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>$ROUNDEL_APP/Contents/MacOS/Roundel</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>20</integer>
+  <key>ProcessType</key><string>Interactive</string>
+  <key>StandardOutPath</key><string>$HOME/Library/Logs/roundel.log</string>
+  <key>StandardErrorPath</key><string>$HOME/Library/Logs/roundel.log</string>
+</dict>
+</plist>
+EOF
+  launchctl bootout "gui/$(id -u)/$ROUNDEL_LABEL" 2> /dev/null || true
+  wait_until_agent_is_gone "$ROUNDEL_LABEL"
+  if launchctl bootstrap "gui/$(id -u)" "$ROUNDEL_AGENT"; then
+    echo "   $ROUNDEL_LABEL (log: ~/Library/Logs/roundel.log)"
+  else
+    echo "   Roundel did NOT start (launchctl bootstrap failed) - run install.sh again"
+  fi
+else
+  # 2026-12-12 (S8 review LOW-2): signing is named too (← it named only the Command Line Tools).
+  echo "   Roundel was not installed (the lines above say why). Building needs the Xcode Command Line Tools"
+  echo "   (xcode-select --install); signing with the \"Roundel Local Signing\" certificate needs the keychain's OK"
+  echo "   (Always Allow) and a valid, unexpired certificate (README > Roundel). A running Roundel keeps running."
+fi
+
 say "Start"
 # By path: right after brew moves an app in, LaunchServices may not know its name yet ("Unable to find application").
-for app in OmniWM AltTab Stats; do open "/Applications/$app.app" || echo "   could not open $app"; done
+# 2026-12-12 ← was: for app in OmniWM AltTab Stats. OmniWM is off since 2026-10-08, and its saved settings bind
+# Option+Tab and Option+1..9, Roundel's keys (decision 15 of the Roundel plan): starting it here took those keys, and
+# tiled every window, on each run. It stays installed. Bring it back: add OmniWM to this loop (README > Roundel says
+# what clashes then).
+for app in AltTab Stats; do open "/Applications/$app.app" || echo "   could not open $app"; done
 cat <<'EOF'
 Done. Allow the permissions macOS asks for (System Settings > Privacy & Security):
   OmniWM  - Device Control and Data Access + Input Monitoring (Screen Recording optional: Overview thumbnails)
   AltTab  - Device Control and Data Access + Screen Recording (window previews); then AltTab > Controls:
             Shortcut 1 hold key -> Command (free), delete Shortcut 2 (Pro-only, and its Option-` clashes with OmniWM)
   clip-bridge - if macOS asks to let it paste from other apps, allow it (it reads a copied picture to save it as a file)
+  Roundel - Device Control and Data Access (it asks once) + Screen & System Audio Recording (window pictures; it never
+            asks: add ~/Applications/Roundel.app with +). A menu-bar triangle shows while one is missing; click it.
+            The first build signed by the "Roundel Local Signing" certificate may ask for the keychain: Always Allow.
+            Without that certificate it is signed ad-hoc, and each rebuild needs both permissions again
+            (README > Roundel: make the certificate once).
 Trackpad: System Settings > Trackpad > More Gestures - turn off "Swipe between full-screen applications", "Mission
   Control" and "App Expose", or macOS takes OmniWM's 3- and 4-finger swipes first.
 EOF

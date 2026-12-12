@@ -484,6 +484,103 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
       WindowPreview → WindowStills. The simpler alternative, for later: WindowStills reads its list again, once per
       window per wheel, when a window is missing from it, with no call through the Switcher or WheelPanel.
     - Tests: 189 → 192, in 36 suites.
+52. (S8, 2026-12-12) Install as built (install.sh's Roundel block, after clip-bridge's):
+    - First `build.sh --check ~/Applications/Roundel.app`. It gives exit 0 and "unchanged" when the sealed hash matches
+      the sources and the signature is valid (the rule a build uses), so nothing is built or signed and no keychain
+      dialog can show; else exit 1 and "needs a build". `--check` is build.sh's only change: its build and signing
+      lines are as in S3, so decision 37's premise holds.
+    - On "needs a build": build.sh into `Roundel.app.new`; then the old bundle moves into a new temp folder
+      (`$TMPDIR/roundel-replaced.XXXXXX`, printed; macOS empties temp folders by itself, nothing is deleted); then
+      `.new` moves into place. This deviates from the brief's "then mv over": BSD `mv` puts a folder INSIDE an
+      existing folder, says nothing and exits 0 (probed 2026-12-12), so `.new` would have landed inside the old bundle.
+    - A failed build or move returns before the old bundle is touched: no plist is written, the agent is not
+      restarted, and a Roundel already running keeps running (clip-bridge's rule).
+    - codesign signs a folder named `Roundel.app.new` as an app bundle, and the signature stays valid after the rename
+      (probed ad-hoc, 2026-12-12).
+    - Every run then writes the plist and restarts the agent (bootout → `wait_until_agent_is_gone` → bootstrap),
+      unchanged or not, as clip-bridge's block does.
+    - After a build signed ad-hoc, install.sh says both permissions must be given (again). It reads
+      `Signature=adhoc` from the new bundle, not from build.sh's message.
+    - Tests: test.sh's "install.sh's steps", 7 checks in its temp folder. `--check` on a missing bundle needs a build
+      and builds nothing; build.sh builds `.new`; after the move `--check` says unchanged; a second build.sh says
+      unchanged and leaves the program as it was (the brief's case: decision 30's S3 check, now also on the moved
+      bundle); `--check` on an outdated bundle needs a build and leaves it as it was. Red first: the three answer
+      checks failed before `--check` existed (build.sh took `--check` for its output path and stopped at mkdir).
+    - install.sh's own lines run for real only at the live gate. Before that, a sandbox ran them cut out of install.sh
+      verbatim (the function and its condition; ad-hoc, a temp Applications folder, no launchctl): a first install,
+      an unchanged second run, a replace after a change, and a failed build all did as above.
+    - (S8 review MEDIUM-1, 2026-12-12; option b of the review) The build-and-swap steps moved out of install.sh into
+      `config/roundel/install-app.sh <app>`, which runs under its own `set -euo pipefail`: `build.sh --check` → a
+      build into `<app>.new` → the old bundle into `$TMPDIR/roundel-replaced.XXXXXX` → `.new` into place. It prints
+      each step, the ad-hoc note included, and deletes nothing; exit 0 means `<app>` is current. install.sh's block
+      calls it: on exit 0 the plist and the restart, else the "not installed" lines. The function
+      `install_new_roundel`, its `|| return 1` lines and its "set -e is off" comment went with the move (a function
+      called after `||` runs with set -e off; a ← comment in install.sh says so). The note reads the signature with
+      `|| true`: it informs, and must not turn a finished install into a failed one. `ROUNDEL_BUILD_SCRIPT`, for
+      test.sh only, names a stand-in for build.sh.
+    - (S8 review MEDIUM-1, 2026-12-12) test.sh runs install-app.sh itself on its temp folder, TMPDIR pointed inside
+      it. The 7 checks of the "Tests" bullet above became 14, along every path:
+      - `--check` on a missing bundle needs a build, and builds nothing.
+      - A first install puts Roundel.app in place, and `--check` then says unchanged.
+      - A second build.sh says unchanged, and so does a second install-app.sh; both leave the program as it was.
+      - `--check` on a bundle with the right hash but a broken seal (a file added after signing) needs a build.
+      - `--check` on an outdated bundle needs a build, and leaves it as it was.
+      - A failed build exits non-zero and leaves every file of the installed bundle as it was. It runs a stand-in
+        that answers `--check` as build.sh does and fails every build.
+      - A replace puts a current bundle in place, and not inside the old one (`[ ! -e Roundel.app/Roundel.app.new ]`).
+        The old bundle, still outdated, is in a `roundel-replaced` temp folder.
+
+      Red first: with no install-app.sh, 8 of them failed. The broken-seal and outdated checks passed already, on
+      build.sh's existing rule. The sandbox above is superseded: it cut lines out of install.sh, and those lines are
+      gone.
+53. (S8, 2026-12-12) The plist adds `ProcessType Interactive` to the brief's keys. `man launchd.plist`: left
+    unspecified, launchd "will apply light resource limits to the job, throttling its CPU usage and I/O bandwidth",
+    and Roundel holds the keyboard while it reads the window list (decision 32's 100 ms budget). The effect is
+    UNCONFIRMED until the live `list:` and `show:` times. Reversible: drop the key.
+54. (S8, 2026-12-12) install.sh no longer starts OmniWM: its "Start" loop opens AltTab and Stats, and the old line stays
+    as a dated ← comment.
+    - Found while building S8: the loop opened OmniWM on every run. So the live gate's own `bash install.sh` would have
+      started it, with Option+Tab (focusPrevious) and Option+1…9 bound in its saved `config/omniwm/settings.toml`
+      (decision 15), and its tiling across his two desktops.
+    - OmniWM stays installed (APPS), its settings are still copied, and install.sh still tries to bootstrap its
+      scratchpad agent; S8 does not touch that block. The agent is `launchctl disable`d since 2026-10-08
+      (`launchctl print-disabled gui/$(id -u)` lists `"com.mac-dotfiles.omniwm-scratchpads" => disabled`, read
+      2026-12-12), so the bootstrap fails and nothing restarts. Every install.sh run prints launchctl's bootstrap
+      error there and goes on, because the bootstrap is the first command of an `&&` list, which set -e lets pass.
+      Harmless, and not Roundel's. The error's exact text is UNCONFIRMED: nothing was bootstrapped here.
+      (← 2026-12-12, S8 review LOW-1: said "not loaded today … after an install it restarts every 20 s (his call)";
+      it is disabled, so it never runs.)
+    - Reversible: put OmniWM back in the loop.
+55. (S8, 2026-12-12) restore.sh: bootout, then `rm -f` the plist exactly as its scratchpad and clip-bridge blocks do
+    (the brief's "remove the plist"; the coordinator's "move the plist out … the way the house does" read as that
+    removal), then `tccutil reset All com.mac-dotfiles.roundel`. The app, the log and the certificate stay, and the
+    README says how to remove them by hand. UNCONFIRMED on 27: that `tccutil reset All` clears both lists for an app
+    in ~/Applications.
+56. (S8, 2026-12-12) Names in install.sh, restore.sh and the README: the Accessibility list is "Device Control and Data
+    Access", as install.sh's AltTab line (2026-10-07) and Permissions.swift's note call it on macOS 27; Screen
+    Recording's list is "Screen & System Audio Recording" (decision 45, UNCONFIRMED on 27). The menu-bar item's
+    tooltip still says "Roundel needs Accessibility" (`Permission.name`); S8 changes no app code. If the live gate
+    shows the list under the new name only, rename it there.
+57. (S8 review, 2026-12-12) The review round (a separate Opus review: APPROVE, 0 HIGH):
+    - MEDIUM-1: install-app.sh and its checks (decision 52, its last two bullets).
+    - LOW-1: decision 54's scratchpad bullet corrected (the agent is disabled, there is no 20 s loop); the live gate
+      notes the bootstrap error it prints.
+    - LOW-2: his certificate is valid 2026-12-11 → 2027-12-11 (365 days, the Certificate Assistant's default; read
+      2026-12-12 with `security find-certificate -c "Roundel Local Signing" -p | openssl x509 -noout -dates`).
+      - The README's how-to now ticks "Let me override defaults" for 3650 days. It also says what to do on expiry:
+        delete the old certificate, make a new one, and give both permissions once more on the first build signed
+        with it.
+      - `man codesign`: "If there are multiple matches, the operation fails", hence "delete the old one first".
+      - install.sh's "not installed" lines name signing (the keychain's OK, a valid, unexpired certificate) next to
+        the Command Line Tools.
+      - UNCONFIRMED: whether codesign signs with an expired self-signed identity (a rebuild is expected to stop at
+        signing).
+      - UNCONFIRMED: whether an expired certificate still counts as a match for the name.
+      - UNCONFIRMED: that the installed bundle keeps working past the date. `man codesign`: only a signature made
+        with the `expires` flag considers expiration, and build.sh does not set it.
+      - UNCONFIRMED on 27: the assistant's pages after the override.
+    - LOW-3: restore.sh says when `tccutil reset` did not clear Roundel's permissions ("remove Roundel with − in both
+      lists"), and the README says the same.
 
 ## Slices (one PR each, in order; briefs in `.claude/plans/roundel/`)
 - S1 core-wheel: slice geometry + paging + the test harness — gate `bash config/roundel/test.sh`
@@ -667,6 +764,42 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
   - (S7 review) M on a full-screen window, then ⌥ released at once: the window still leaves full screen and is
     minimized about a second later. The same with W (decision 46).
 - S8 packaging: install.sh, restore.sh, README, LaunchAgent — gate + install twice + idle CPU
+  (2026-12-12: built, live gate open; the live-check commit ticks this line. Built on `feat/roundel-s8-packaging`,
+  which is `feat/clip-bridge` (PR #1, not merged) with main merged in, so its PR waits for #1 (decision 14). Decisions
+  52–56. The away-mode gate (decision 37) ran twice:
+  - 192 tests in 36 suites pass, and the renderer typechecks;
+  - 16 of the 18 bundle checks pass (7 new: install.sh's steps), and only the two identity checks fail.
+  Also: `bash -n install.sh restore.sh` passes; the plist, rendered from install.sh with sample values, passes
+  `plutil -lint`; clip-bridge's own test.sh passes all 40 cases, twice (a private pasteboard and temp folders, no
+  agent); the sandbox run of install.sh's own lines passes (decision 52). install.sh and restore.sh were never run, and
+  nothing was installed, started, booted out, reset or signed with the identity.)
+  (S8 review round, 2026-12-12, decision 57) The same away-mode gate ran twice. 192 tests in 36 suites pass, and the
+  renderer typechecks. 23 of the 25 bundle checks pass (14 are install-app.sh's, decision 52), and only the two
+  identity checks fail. `bash -n` passes on install.sh, restore.sh, install-app.sh, build.sh and test.sh, under bash
+  5.3 and 3.2. Again nothing was run, installed or signed with the identity. The live gate, at the Mac:
+  - First the full gate once: `bash config/roundel/test.sh` with no `ROUNDEL_SIGNING_IDENTITY`, and "Always Allow" if
+    the keychain dialog shows (decision 37). It exits 0.
+  - `bash install.sh` (a first install: no `~/Applications/Roundel.app` yet): "needs a build", built into
+    `Roundel.app.new` and moved into place, signed by "Roundel Local Signing"; the agent starts (a `start: Roundel,
+    build <hash>` line in `~/Library/Logs/roundel.log`). macOS asks for Device Control and Data Access once; Screen &
+    System Audio Recording is added with + (the menu-bar triangle's click opens its list). OmniWM is not started
+    (decision 54).
+  - The scratchpad block prints launchctl's bootstrap error, on every `bash install.sh`. That agent is disabled since
+    OmniWM went off (decision 54); the error is not Roundel's. (2026-12-12, S8 review LOW-1.)
+  - `bash install.sh` again: "unchanged: …", the agent restarts (a second `start:` line, the same build hash), and both
+    permissions survive: ⌥Tab opens the wheel, the centre shows a picture, and no triangle shows.
+  - The replace path and decision 17's open point (that TCC keeps a not-trusted leaf's grants): change one comment in
+    a file under `config/roundel/Sources` (not committed), then `bash install.sh`: "needs a build", the old bundle
+    moves to the printed `roundel-replaced` temp folder, a new `start:` line with a new build hash, and both
+    permissions still hold. Undo the comment and install again (one more rebuild).
+  - `ps -o %cpu= -p $(pgrep -x Roundel)` shows 0.0 after 60 s idle.
+  - ⌘Tab still opens AltTab, and clip-bridge still pastes a copied picture's path into Ghostty.
+  - The `list:`, `show:` and `focus:` times under launchd stay within decision 32's 100 ms budget (decision 53).
+  - The README's key table matches what the wheel does.
+  - Only if he wants: removing Roundel alone means the three lines of restore.sh's Roundel block by hand.
+    `bash restore.sh` itself also uninstalls OmniWM, AltTab and Stats with their data (brew --zap), so it is no
+    test run for Roundel. After it: no agent, Roundel in neither list, and the app, the log and the certificate still
+    there; `bash install.sh` brings it back.
 
 ## Risks
 - Focusing a window on the other desktop needs private SkyLight calls; S4 proves it live (fallback: activate the app and
@@ -685,6 +818,9 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
   (`security find-identity -p codesigning` → CSSMERR_TP_NOT_TRUSTED; hidden by `-v`). `codesign -s "Roundel Local Signing"`
   works (exit 0); the designated requirement is `identifier … and certificate leaf = H"a9b0de50…"`, so it stays the same
   across rebuilds. UNCONFIRMED until S3: that TCC keeps the grants for a not-trusted leaf.
+  (2026-12-12, S8 review LOW-2) It is valid 2026-12-11 → 2027-12-11, 365 days. After that date, delete it and make a
+  new one as README > Roundel says; the first build signed with the new one needs both permissions once more
+  (decision 57).
 - D18 Centre preview → a still picture per chosen window (his pick), as decision 10.
 
 - D26 Models (2026-12-12 ~02:0x, Akara: "in this app use fully opus" · "opus only for this session wheel app because its not too hard") → every builder AND reviewer of this app is an Opus

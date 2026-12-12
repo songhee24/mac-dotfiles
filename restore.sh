@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Back to the Mac as it was before install.sh (2026-10-07). Quits and uninstalls OmniWM, AltTab, Stats, Raycast with
 # their data (brew --zap: their settings, caches, Raycast snippets/clipboard), clears their permissions, removes the
-# scratchpad helper (LaunchAgent, 2026-10-08) and clip-bridge (LaunchAgent, 2026-11-28), and puts back the Dock / Spaces / keyboard-shortcut settings saved in
+# scratchpad helper (LaunchAgent, 2026-10-08), clip-bridge (LaunchAgent, 2026-11-28) and Roundel (LaunchAgent and its
+# permissions, 2026-12-12), and puts back the Dock / Spaces / keyboard-shortcut settings saved in
 # ~/.mac-dotfiles-snapshot/. Your windows and other apps are not touched. The repo (and its config/) stays, so
 # install.sh can bring everything back.
 set -uo pipefail
@@ -19,6 +20,15 @@ rm -f "$HOME/Library/LaunchAgents/com.mac-dotfiles.clip-bridge.plist"
 # 2026-11-28: install.sh turned the floating screenshot preview off; true is the macOS default.
 defaults write com.apple.screencapture show-thumbnail -bool true
 killall SystemUIServer 2> /dev/null
+
+# 2026-12-12: ~/Applications/Roundel.app, its log and the "Roundel Local Signing" certificate stay, as clip-bridge's
+# program does; README > Roundel says how to remove them by hand.
+say "Remove Roundel (LaunchAgent) and clear its permissions (Device Control and Data Access, Screen Recording)"
+launchctl bootout "gui/$(id -u)/com.mac-dotfiles.roundel" 2> /dev/null
+rm -f "$HOME/Library/LaunchAgents/com.mac-dotfiles.roundel.plist"
+# 2026-12-12 (S8 review LOW-3): a failed reset is said, not swallowed (← it printed nothing then).
+tccutil reset All com.mac-dotfiles.roundel > /dev/null 2>&1 && echo "   com.mac-dotfiles.roundel" ||
+  echo "   Roundel's permissions were not cleared: remove Roundel with − in both lists"
 
 say "Quit the apps"
 ids=()
