@@ -26,7 +26,9 @@ killall SystemUIServer 2> /dev/null
 say "Remove Roundel (LaunchAgent) and clear its permissions (Device Control and Data Access, Screen Recording)"
 launchctl bootout "gui/$(id -u)/com.mac-dotfiles.roundel" 2> /dev/null
 rm -f "$HOME/Library/LaunchAgents/com.mac-dotfiles.roundel.plist"
-tccutil reset All com.mac-dotfiles.roundel > /dev/null 2>&1 && echo "   com.mac-dotfiles.roundel"
+# 2026-12-12 (S8 review LOW-3): a failed reset is said, not swallowed (← it printed nothing then).
+tccutil reset All com.mac-dotfiles.roundel > /dev/null 2>&1 && echo "   com.mac-dotfiles.roundel" ||
+  echo "   Roundel's permissions were not cleared: remove Roundel with − in both lists"
 
 say "Quit the apps"
 ids=()

@@ -10,8 +10,8 @@
 #     this script and the signer; a bundle with the same hash and a valid signature is left as it is and the script
 #     says "unchanged", so an install that changed nothing keeps the permissions macOS gave the bundle.
 #   - --check answers that same question and stops: exit 0 and "unchanged: <app>", or exit 1 and "needs a build:
-#     <app>". install.sh asks it about ~/Applications/Roundel.app and builds into Roundel.app.new only on a no, so a
-#     failed build never touches the installed bundle (2026-12-12, S8).
+#     <app>". install-app.sh (install.sh's Roundel step) asks it about ~/Applications/Roundel.app and builds into
+#     Roundel.app.new only on a no, so a failed build never touches the installed bundle (2026-12-12, S8).
 # Nothing is deleted: the compiler writes into a temp folder, which macOS empties by itself.
 set -euo pipefail
 

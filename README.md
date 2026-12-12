@@ -82,17 +82,22 @@ a rebuild keeps both permissions. The first build signed with it may show a keyc
 login password and click **Always Allow**, once. Without the certificate (a new Mac) Roundel is signed ad-hoc: macOS
 then takes every rebuild for a new app, and both permissions must be given again (in each list remove Roundel with
 **−** and add it with **+**). To make the certificate, once: Keychain Access › Certificate Assistant › Create a
-Certificate…, name `Roundel Local Signing`, Identity Type *Self-Signed Root*, Certificate Type *Code Signing*, Create.
-Then `bash install.sh` builds once more, signed with it, and the permissions are given once more; after that they
-stay.
+Certificate…, name `Roundel Local Signing`, Identity Type *Self-Signed Root*, Certificate Type *Code Signing*, tick
+*Let me override defaults*, Continue, Validity Period `3650` days (the default is 365), then Continue through the
+other pages as they are, and Create. Then `bash install.sh` builds once more, signed with it, and the permissions are
+given once more; after that they stay. When it expires, delete it in Keychain Access and make a new one the same way
+(`codesign` stops when two certificates carry that name); the first build signed with the new one needs both
+permissions once more.
 
-`install.sh` rebuilds Roundel only when its sources changed (`build.sh --check` compares the hash sealed in the
-bundle), so a run that changed nothing keeps the bundle and its permissions; every run restarts it. A rebuild goes
-into `Roundel.app.new` first, and the old bundle moves to a temp folder only when the new one is ready.
+`install.sh` (its step [`config/roundel/install-app.sh`](config/roundel/install-app.sh)) rebuilds Roundel only when
+its sources changed (`build.sh --check` compares the hash sealed in the bundle), so a run that changed nothing keeps
+the bundle and its permissions; every run restarts it. A rebuild goes into `Roundel.app.new` first, and the old
+bundle moves to a temp folder only when the new one is ready.
 Log: `~/Library/Logs/roundel.log` (each ⌥Tab, key and switch, with times; never a window title).
 Quit until the next login: `launchctl bootout gui/$(id -u)/com.mac-dotfiles.roundel` (`bash install.sh` starts it
-again). `restore.sh` removes the LaunchAgent and clears both permissions; `~/Applications/Roundel.app`, the log and
-the certificate stay: move the app to the Trash and delete the certificate in Keychain Access yourself.
+again). `restore.sh` removes the LaunchAgent and clears both permissions (when it says they were not cleared, remove
+Roundel with **−** in both lists); `~/Applications/Roundel.app`, the log and the certificate stay: move the app to
+the Trash and delete the certificate in Keychain Access yourself.
 Tests: `bash config/roundel/test.sh` (it never starts the app).
 
 **OmniWM** is off since 2026-10-08, and `install.sh` no longer starts it (2026-12-12). Its saved settings

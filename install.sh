@@ -136,33 +136,13 @@ say "Roundel: Option+Tab shows every window as a wheel (LaunchAgent)"
 ROUNDEL_LABEL=com.mac-dotfiles.roundel
 ROUNDEL_APP="$HOME/Applications/Roundel.app"
 ROUNDEL_AGENT="$HOME/Library/LaunchAgents/$ROUNDEL_LABEL.plist"
-ROUNDEL_BUILD="$REPO/config/roundel/build.sh"
 mkdir -p "$HOME/Applications"
-# Builds Roundel.app.new and puts it where the old bundle was. A failed step returns before the old bundle is touched,
-# so the old one keeps running. `mv` cannot put a folder over a folder (it moves it inside, and says nothing), so the
-# old bundle first goes into a temp folder, which macOS empties by itself: nothing is deleted here. (Called after ||,
-# where set -e is off, hence the return after each step.)
-install_new_roundel() {
-  bash "$ROUNDEL_BUILD" "$ROUNDEL_APP.new" || return 1
-  if [ -e "$ROUNDEL_APP" ]; then
-    local replaced
-    replaced="$(mktemp -d "${TMPDIR:-/tmp}/roundel-replaced.XXXXXX")" || return 1
-    mv "$ROUNDEL_APP" "$replaced/" || return 1
-    echo "   the old Roundel.app is now in $replaced"
-  fi
-  mv "$ROUNDEL_APP.new" "$ROUNDEL_APP" || return 1
-  echo "   moved into place: ~/Applications/Roundel.app"
-  # An ad-hoc signature names this one build, so macOS takes every rebuild for a new app (decision 17 of the plan).
-  local signature
-  signature=$(codesign -dvv "$ROUNDEL_APP" 2>&1) # read whole before grep (pipefail and SIGPIPE, as in build.sh)
-  if grep -qxF "Signature=adhoc" <<< "$signature"; then
-    echo "   Signed ad-hoc (no \"Roundel Local Signing\" certificate): macOS takes this build for a new app, so give it"
-    echo "   Device Control and Data Access and Screen & System Audio Recording (again) - README > Roundel"
-  fi
-}
-# Rebuilt only when its sources changed: `build.sh --check` compares the hash sealed in the bundle. An unchanged bundle
-# keeps the permissions macOS gave it, and the signing key is not asked for. Every run restarts the agent.
-if bash "$ROUNDEL_BUILD" --check "$ROUNDEL_APP" || install_new_roundel; then
+# install-app.sh puts a current Roundel.app there. It rebuilds only when the sources changed (`build.sh --check`
+# compares the hash sealed in the bundle), so an unchanged bundle keeps the permissions macOS gave it and the signing
+# key is not asked for; a failed build leaves the old bundle, and a Roundel running keeps running. Every run restarts
+# the agent. (← 2026-12-12, S8 review: these steps were the function install_new_roundel here, called after ||, where
+# set -e is off, so each step needed its own `|| return 1`. install-app.sh runs them under a set -e of its own.)
+if bash "$REPO/config/roundel/install-app.sh" "$ROUNDEL_APP"; then
   # ProcessType Interactive: without it launchd throttles an agent's CPU and I/O (man launchd.plist), and Roundel
   # holds the keyboard while it reads the window list (a 100 ms budget, decision 32 of the plan).
   cat > "$ROUNDEL_AGENT" <<EOF
@@ -192,8 +172,10 @@ EOF
     echo "   Roundel did NOT start (launchctl bootstrap failed) - run install.sh again"
   fi
 else
-  echo "   Roundel was not installed (the lines above say why; a build needs the Xcode Command Line Tools:"
-  echo "   xcode-select --install) - skipped, and a Roundel already running keeps running"
+  # 2026-12-12 (S8 review LOW-2): signing is named too (← it named only the Command Line Tools).
+  echo "   Roundel was not installed (the lines above say why). Building needs the Xcode Command Line Tools"
+  echo "   (xcode-select --install); signing with the \"Roundel Local Signing\" certificate needs the keychain's OK"
+  echo "   (Always Allow) and a valid, unexpired certificate (README > Roundel). A running Roundel keeps running."
 fi
 
 say "Start"
