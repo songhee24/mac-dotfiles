@@ -1,6 +1,6 @@
 > Status: 🚧 In progress — MARATHON (Akara's go 2026-12-12 ~01:40: "Go, marathon (Recommended)"). S1 to S10 are built
-> and merged (S9 and S10: PR #11, main 0cbeded, 2026-12-12 20:41). Open: the live lines below without a ✅, and an install
-> of the last commit. State: `.claude/context/2026-12-12-roundel-evening-handover.md`
+> and merged (S9 and S10: PR #11, main 0cbeded, 2026-12-12 20:41). Open: the live lines below without a ✅. Installed: the
+> merged code (build c34200c99e06, 22:55). State: `.claude/context/2026-12-12-roundel-evening-handover.md`
 
 # Roundel for Mac: Alt+Tab as a wheel (2026-12-12)
 
@@ -776,8 +776,8 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     - Still UNCONFIRMED, in the S10 list: full-screen windows and Split View, and what macOS shows at login now that
       Roundel takes stills as it starts.
 72. (2026-12-12 ~20:25, found when the gate waited at a password window behind his lock screen, as at 04:17) Every signed
-    build asks for his login password until he clicks "Always Allow" in that window once. He answered 50 of them on
-    2026-12-12 up to 20:15, each with "Allow", which holds for one signature. The builds of 03:50 and 04:04 asked too;
+    build asks for his login password until he clicks "Always Allow" in that window once. He answered 54 of them on
+    2026-12-12 by 22:55, each with "Allow", which holds for one signature. The builds of 03:50 and 04:04 asked too;
     decisions 36 and 37 took them for builds without a window, as he answered after 33 and 3 seconds. macOS's log tells
     the two buttons apart: `process == "securityd" AND category == "kcacl"` says "user approved 'allow'" or "user approved
     'always allow'". UNCONFIRMED until he clicks it once: that "Always Allow" ends the windows on this Mac. The README
@@ -1020,7 +1020,7 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
   - After the next login, with AltTab's Start at login off: the start lines again, and ⌘Tab opens the wheel. (It is
     UNCONFIRMED whether the Dock turns its own ⌘Tab on again as it starts. This can be checked after the merge.)
   - Both permissions hold after this rebuild (decision 17's open point).
-    ✅ Both held over the rebuild of 2026-12-12, 19:19.
+    ✅ Both held over the rebuild of 2026-12-12, 19:19, and over the one of 22:55.
   - A window on the other desktop: its desktop comes on screen (decision 62). ✅ 2026-12-12, 17:17 to 19:39: all 52 of his
     switches, each one confirmed in macOS's own log, 376 to 480 ms after the release. The check: `log show --info
     --predicate 'process == "WindowServer" AND category == "packages"'` has "perform space switch for window <its id in
@@ -1058,6 +1058,9 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     ✅ 2026-12-12 19:39: the first one, and the eight after it, each opened 0.50 to 0.81 s after a switch, had all six
     windows and all six pictures. None of them fell into the slide itself (0.13 to 0.4 s after a switch); there only the
     test tool has read lists (0 of 128 incomplete).
+    At the start of 2026-12-12 22:55 two Chrome windows on the other desktop had no picture (-3811), 24 s after the last
+    desktop switch, so not in a slide. The first wheel, a minute later, showed their icons for 0.17 s, then their
+    pictures. UNCONFIRMED why the start's stills failed.
 
 ## Risks
 - Focusing a window on the other desktop needs private SkyLight calls; S4 proves it live (fallback: activate the app and
