@@ -21,12 +21,17 @@ struct WheelPicture: Equatable {
         let angles: SliceAngles
     }
 
-    /// The wheel's centre: the chosen window's app and title (S6 adds its picture).
+    /// The wheel's centre: the chosen window's app and title, and the window its picture is of.
     struct Centre: Equatable {
-        /// The app whose icon stands in the picture's place until S6.
+        /// The app whose icon stands in the picture's place when there is no picture (decision 10).
         let pid: pid_t
         let appName: String
         let title: String
+        /// The window the centre's picture is a still of (S6, 2026-12-12; PreviewRequests); nil for an app without
+        /// windows.
+        let windowID: CGWindowID?
+        /// A minimized window has no picture to take: its app's icon shows (decision 10).
+        let isMinimized: Bool
     }
 
     /// The page's slices, in slice order.
@@ -54,7 +59,12 @@ struct WheelPicture: Equatable {
         }
         dividers = slices.count > 1 ? slices.map(\.angles.end) : []
         chosenSlice = wheel.chosenIndex.map { $0 - onPage.lowerBound }
-        centre = wheel.chosen.map { Centre(pid: $0.pid, appName: $0.appName, title: Self.cut($0.title)) }
+        centre = wheel.chosen.map { chosen in
+            Centre(
+                pid: chosen.pid, appName: chosen.appName, title: Self.cut(chosen.title), windowID: chosen.windowID,
+                isMinimized: chosen.isMinimized
+            )
+        }
 
         let pageCount = WheelPaging.pageCount(count: wheel.windows.count)
         pageDots = pageCount > 1 ? (0..<pageCount).map { $0 == wheel.page } : []

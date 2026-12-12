@@ -108,7 +108,26 @@ private func wheel(_ list: [WindowEntry], chosen: Int?) -> OpenWheel {
 
         let picture = WheelPicture(of: wheel(list, chosen: 1))
 
-        #expect(picture.centre == WheelPicture.Centre(pid: 700, appName: "Ghostty", title: "notes — claude"))
+        #expect(picture.centre == WheelPicture.Centre(
+            pid: 700, appName: "Ghostty", title: "notes — claude", windowID: 11, isMinimized: false
+        ))
+    }
+
+    @Test func theCentreCarriesTheChosenWindowForItsPicture() {
+        // S6 (2026-12-12): the centre's picture is a still of this window; a minimized one shows its app's icon.
+        let list = [window(10), window(11, minimized: true)]
+
+        let picture = WheelPicture(of: wheel(list, chosen: 1))
+
+        #expect(picture.centre?.windowID == 11)
+        #expect(picture.centre?.isMinimized == true)
+    }
+
+    @Test func anAppWithoutWindowsInTheCentreHasNoWindowToPicture() {
+        let picture = WheelPicture(of: wheel([appWithoutWindows("Notes", pid: 900)], chosen: 0))
+
+        #expect(picture.centre?.pid == 900)
+        #expect(picture.centre?.windowID == nil)
     }
 
     @Test func aThirtyOneCharacterTitleIsCutToTwentyNineAndAnEllipsis() {

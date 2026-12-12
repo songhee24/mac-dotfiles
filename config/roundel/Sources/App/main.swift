@@ -3,7 +3,8 @@ import ApplicationServices
 
 // Roundel: hold ⌥ and press Tab to see the windows as a wheel. This file wires the parts, in the order they start.
 // S4 (2026-12-12): the real windows, from every desktop, and real switching. S5 (2026-12-12): the wheel on screen,
-// with the mouse. (← S4: showing the wheel was a log line: `git show dd3607a:config/roundel/Sources/App/main.swift`.)
+// with the mouse. S6 (2026-12-12): the chosen window's picture in the centre (WheelPanel holds it).
+// (← S4: showing the wheel was a log line: `git show dd3607a:config/roundel/Sources/App/main.swift`.)
 // (← S3: the keys only, on five placeholder windows: `git show bdd1911:config/roundel/Sources/App/main.swift`.)
 
 let app = NSApplication.shared
@@ -42,6 +43,9 @@ let switcher = Switcher(
 hotkey.onPress = { pressedAt in switcher.hotkeyPressed(at: pressedAt) }
 keyTap.onWheelKey = { event in switcher.send(event) }
 wheelPanel.onMouse = { event in switcher.send(event) }
+// Each wheel checks Screen Recording as it opens (S6 review LOW-1, 2026-12-12): a grant or a revoke since the last
+// check shows in the menu-bar item at the next ⌥Tab.
+wheelPanel.onScreenRecordingChecked = { isGranted in permissions.screenRecordingChecked(isGranted: isGranted) }
 hotkey.start()
 
 app.run()

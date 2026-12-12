@@ -55,6 +55,11 @@ final class WheelView: NSView {
         needsDisplay = true
     }
 
+    /// The centre's picture slot changed (S6, 2026-12-12; WindowPreview): only the centre redraws.
+    func showCentrePicture(_ slot: PreviewSlot<CGImage>) {
+        centreView.showPicture(slot)
+    }
+
     /// One box per slice, on the slice's point in the middle of the ring; boxes left over are hidden. Their places
     /// depend only on the slice count, so they change only with it.
     private func placeSliceViews(for slices: [WheelPicture.Slice]) {

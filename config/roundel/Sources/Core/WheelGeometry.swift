@@ -59,4 +59,16 @@ enum WheelGeometry {
         let radians = degrees * .pi / 180
         return CGPoint(x: centre.x + radius * sin(radians), y: centre.y + radius * cos(radians))
     }
+
+    /// `size` made as large as fits inside `box`, keeping its shape: the centre's picture in its slot (S6, 2026-12-12),
+    /// both the size its still is taken at and the card it is drawn in. Zero when `size` has no area.
+    static func fitted(_ size: CGSize, into box: CGSize) -> CGSize {
+        guard size.width > 0, size.height > 0 else { return .zero }
+        // Wider than the box, shape for shape: its width fills the box's. Worked as products, so a box-shaped size
+        // fills the box exactly.
+        if size.width * box.height >= size.height * box.width {
+            return CGSize(width: box.width, height: box.width * size.height / size.width)
+        }
+        return CGSize(width: box.height * size.width / size.height, height: box.height)
+    }
 }
