@@ -187,11 +187,11 @@ for app in Stats; do open "/Applications/$app.app" || echo "   could not open $a
 cat <<'EOF'
 Done. Allow the permissions macOS asks for (System Settings > Privacy & Security):
   OmniWM  - Device Control and Data Access + Input Monitoring (Screen Recording optional: Overview thumbnails)
-  AltTab  - not started: Roundel answers Command+Tab now, and with both running both open. If AltTab runs, quit it and
-            turn off its "Start at login"
+  AltTab  - not started: Roundel answers Command+Tab now, and with both running both open. If AltTab runs, turn off
+            its "Start at login" first, then quit it
   clip-bridge - if macOS asks to let it paste from other apps, allow it (it reads a copied picture to save it as a file)
-  Roundel - Device Control and Data Access (it asks once) + Screen & System Audio Recording (window pictures; it never
-            asks: add ~/Applications/Roundel.app with +). A menu-bar triangle shows while one is missing; click it.
+  Roundel - Device Control and Data Access (it asks once) + Screen & System Audio Recording (window pictures). A
+            menu-bar triangle shows while one is missing: click it, then turn Roundel on in the list.
             The first build signed by the "Roundel Local Signing" certificate may ask for the keychain: Always Allow.
             Without that certificate it is signed ad-hoc, and each rebuild needs both permissions again
             (README > Roundel: make the certificate once).

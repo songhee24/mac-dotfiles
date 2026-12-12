@@ -664,6 +664,18 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     - Each ⌘Tab logs the whole wait: `hotkey: answered N ms after the press (heard after M ms)`.
     - The AX part of WindowCatalog became a file of its own, as it was rewritten.
     - Known limit: a late app's title may be an old one until the next ⌘Tab.
+64. (2026-12-12 ~17:20, Akara: right after a switch the wheel comes only on the second press) The key tap lets macOS hear
+    the release of every key it saw go down.
+    - The cause: the Tab that opens the wheel goes down before the tap is on, and the tap then swallowed its release. So
+      macOS counted Tab as held, and the next ⌘Tab was a repeat, which is no hotkey. Its release passed, as the tap was
+      off, and the press after it worked. Read live: `CGEventSource.keyState` said Tab was down 84 s after the wheel
+      had closed.
+    - The rule asks macOS itself (`keyState` in KeyTap.handle), so there is no list of pressed keys to keep right over an
+      auto-repeat, a tap timeout or a wheel that closes with a key held. Keys pressed on the open wheel stay its own.
+    - It is older than ⌘Tab: ⌥Tab had it too. No unit test can reach it, so the S9 live list has it.
+65. (2026-12-12 ~17:25) A click on the menu-bar triangle asks macOS for Screen Recording (`CGRequestScreenCaptureAccess`),
+    then opens the pane. Decision 43 had it never asked for, but macOS lists an app there only once it has asked: Akara
+    opened the pane five times, and there was no Roundel to turn on.
 
 ## Slices (one PR each, in order; briefs in `.claude/plans/roundel/`)
 - S1 core-wheel: slice geometry + paging + the test harness — gate `bash config/roundel/test.sh`
@@ -904,6 +916,9 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
   - A window on the other desktop: its desktop comes on screen (decision 62). Two windows of one app, one on each
     desktop: each can be chosen.
   - `hotkey: answered N ms after the press` stays under about 100 ms, also while the Mac builds something (decision 63).
+    Eight presses on 2026-12-12, 17:17 to 17:19: 30 to 75 ms.
+  - ⌘Tab again right after a switch: the first press opens the wheel (decision 64).
+  - A click on the menu-bar triangle puts Roundel in the Screen & System Audio Recording list (decision 65).
 
 ## Risks
 - Focusing a window on the other desktop needs private SkyLight calls; S4 proves it live (fallback: activate the app and

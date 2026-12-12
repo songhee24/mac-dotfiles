@@ -33,10 +33,11 @@ enum Permission {
 /// the pane of the first one missing, Accessibility first (without it there is no wheel at all).
 ///
 /// 2026-12-12 (S6, as its brief asks): the item shows while Screen Recording is missing too, and names what is missing;
-/// the wheel works without it (decision 10: the centre shows the app's icon). Screen Recording is only ever checked
-/// (CGPreflightScreenCaptureAccess), never asked for. No notification tells of a change to it, and macOS asks to quit
-/// and reopen an app after granting it (UNCONFIRMED on macOS 27), so launch and a click are its checks, besides the
-/// Accessibility list's and, since the S6 review (LOW-1), each wheel's own as it opens.
+/// the wheel works without it (decision 10: the centre shows the app's icon). Screen Recording is asked for only by a
+/// click on the item (decision 65), else only checked (CGPreflightScreenCaptureAccess). No notification tells of a
+/// change to it, and macOS asks to quit and reopen an app after granting it (UNCONFIRMED on macOS 27), so launch and a
+/// click are its checks, besides the Accessibility list's and, since the S6 review (LOW-1), each wheel's own as it
+/// opens.
 /// ← S3 review L4: the item counted Accessibility only and Screen Recording was only logged at launch, so that a
 /// declined Screen Recording would not keep an item in the menu bar for good:
 /// `git show 790da7b:config/roundel/Sources/App/Permissions.swift`.
@@ -62,8 +63,7 @@ final class Permissions: NSObject {
     // UNCONFIRMED on macOS 27, where this pane is titled "Device Control and Data Access"; the live check opens it.
     private static let accessibilityPane =
         URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!
-    // UNCONFIRMED on macOS 27, as the pane above (S6, 2026-12-12); the live check opens it. Roundel never asks for
-    // Screen Recording, so it may not be in the pane's list yet: then "+" adds ~/Applications/Roundel.app.
+    // It opens on macOS 27 (2026-12-12).
     private static let screenRecordingPane =
         URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!
 
@@ -165,6 +165,9 @@ final class Permissions: NSObject {
         guard let first = missing.first else { return }
 
         log("permissions: opening the \(first.name) pane")
+        // macOS puts an app in this pane's list only once it has asked; then a switch is all that is left to turn on.
+        // ← 2026-12-12 (decision 65): never asked for, so Roundel had to be added with "+".
+        if first == .screenRecording { CGRequestScreenCaptureAccess() }
         NSWorkspace.shared.open(first == .accessibility ? Self.accessibilityPane : Self.screenRecordingPane)
     }
 }

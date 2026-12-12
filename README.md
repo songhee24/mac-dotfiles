@@ -74,8 +74,8 @@ the mouse and letting go of ⌘ work there. W and Q then reach the app in front,
 **Permissions** (System Settings › Privacy & Security), both for `~/Applications/Roundel.app`:
 - **Device Control and Data Access** (Accessibility on older macOS) — the keys and the windows. While it is missing,
   Roundel asks for it once each time it starts.
-- **Screen & System Audio Recording** — the window pictures. Roundel never asks for it: if it is not in the list, add
-  it with **+**. Without it the middle shows the app's icon.
+- **Screen & System Audio Recording** — the window pictures. Click Roundel's triangle in the menu bar, then turn
+  Roundel on in the list. Without it the middle shows the app's icon.
 
 While one is missing, a warning triangle shows in the menu bar; a click opens the list of the first one missing. If
 the pictures do not show after you allow it, restart Roundel:
