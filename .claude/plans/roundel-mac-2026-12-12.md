@@ -631,6 +631,9 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
       terminal; no key was pressed): the hotkey registers (status 0) and macOS lets a normal program have a tap at the
       HID point; macOS's switcher goes off at the start, off again after an agent app turned it on and quit (a stand-in
       for AltTab), and on at SIGTERM (exit 0); after a hard kill it stays off until the next start, which claims it.
+    - Re-check of fb9a581 (the same reviewer): APPROVE, all closed, 4 LOW. Three are texts (README, this plan's S9,
+      install.sh). The fourth goes into the next build: `checkNow` also calls `onAccessibilityChange`, for a revoke
+      that macOS did not tell Roundel about.
 
 ## Slices (one PR each, in order; briefs in `.claude/plans/roundel/`)
 - S1 core-wheel: slice geometry + paging + the test harness — gate `bash config/roundel/test.sh`
@@ -864,6 +867,8 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
   - AltTab opened beside Roundel and quit again: the log says `macOS's own ⌘Tab switcher: turned off`, and ⌘Tab opens
     the wheel (decision 61, HIGH-2).
   - Accessibility off and on in System Settings: macOS's own switcher answers, then the wheel again.
+  - After the next login, with AltTab's Start at login off: the start lines again, and ⌘Tab opens the wheel. (It is
+    UNCONFIRMED whether the Dock turns its own ⌘Tab on again as it starts. This can be checked after the merge.)
   - Both permissions hold after this rebuild (decision 17's open point).
 
 ## Risks

@@ -105,8 +105,9 @@ the Trash and delete the certificate in Keychain Access yourself.
 Tests: `bash config/roundel/test.sh` (it never starts the app).
 
 **AltTab** answers ⌘Tab too, so run only one of the two: with both running, both open. `install.sh` installs AltTab
-without starting it (2026-12-12). If AltTab runs, quit it and turn off its *Start at login*. To go back to AltTab, quit
-Roundel (above) and open AltTab.
+without starting it (2026-12-12). If AltTab runs, first turn off *Start at login* in its settings, then quit it. To go
+back to AltTab, quit Roundel (above), open AltTab, and move `~/Library/LaunchAgents/com.mac-dotfiles.roundel.plist` out
+of that folder, or Roundel starts again at the next login (`bash install.sh` writes the file again).
 
 **OmniWM** is off since 2026-10-08, and `install.sh` no longer starts it (2026-12-12).
 
