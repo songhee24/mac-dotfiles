@@ -634,6 +634,36 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     - Re-check of fb9a581 (the same reviewer): APPROVE, all closed, 4 LOW. Three are texts (README, this plan's S9,
       install.sh). The fourth: every check of Accessibility now claims ⌘Tab again (`onAccessibilityCheck`), not only one
       that finds a change, since a press may have found the change first and given ⌘Tab back.
+62. (2026-12-12 ~16:50, Akara at the first live ⌘Tab: "it doesnt switch to google window") A window on another desktop is
+    raised through AX too. Decision 34 had the SkyLight pair alone for it, as AX lists no such window. Measured with
+    Roundel's own code between his two desktops, from a checked start, in random order:
+    | way | its desktop came on screen |
+    |---|---|
+    | the SkyLight pair alone (as it was) | 0 of 5 |
+    | the pair, then the AX raise | 6 of 6, after about 0.4 s |
+    | `activate()` alone | 6 of 6, but it cannot name a window |
+    | the pair, then `activate()` | 1 of 6 |
+    | the new code | 12 of 12, both ways |
+    - The element for the raise is the one the app gave while the window was on screen. For a window Roundel has not seen
+      there yet, the app's elements are tried by their numbers (a tenth private call, `_AXUIElementCreateWithRemoteToken`;
+      the layout yabai uses, MIT). His windows have the numbers 42 to 59, found within 25 ms; the search stops at 100 ms.
+      With no element at all, the app is activated instead.
+    - W, M and F now work on a window on another desktop as well: decision 46's difference from AltTab is gone.
+    - No unit test can reach this (it needs real windows on two desktops), so the S9 live list has it.
+63. (2026-12-12 ~17:00, Akara: the wheel does not show at once) The wheel no longer waits for a slow app. It asked the apps
+    one after another, so each busy one added its time: 245 to 620 ms for the list in one run during a build, against 20
+    to 25 ms on a quiet Mac. This is the case decision 32 left open.
+    - Every app is asked at the same moment (`AXWindowReader`), and the wheel waits 30 ms at most. A late app is listed by
+      what it said of its windows before (Core's `AppAnswers`, kept by window, as an app names only the windows of the
+      desktop on screen). A window on screen that its late app never told of is listed under the app's name: left out, it
+      would be the window in use, and a quick ⌘Tab would go to the wrong one (Chrome did this in the live trials).
+    - Measured with a test app that always answers late: 110 ms per list (436 the first time) became 44 to 55 ms. 300 lists
+      without a pause: 11 ms on average, always the same 6 windows.
+    - The first list is read as Roundel starts, so the first ⌘Tab after a login no longer waits for every app's first
+      answer.
+    - Each ⌘Tab logs the whole wait: `hotkey: answered N ms after the press (heard after M ms)`.
+    - The AX part of WindowCatalog became a file of its own, as it was rewritten.
+    - Known limit: a late app's title may be an old one until the next ⌘Tab.
 
 ## Slices (one PR each, in order; briefs in `.claude/plans/roundel/`)
 - S1 core-wheel: slice geometry + paging + the test harness — gate `bash config/roundel/test.sh`
@@ -870,6 +900,10 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
   - After the next login, with AltTab's Start at login off: the start lines again, and ⌘Tab opens the wheel. (It is
     UNCONFIRMED whether the Dock turns its own ⌘Tab on again as it starts. This can be checked after the merge.)
   - Both permissions hold after this rebuild (decision 17's open point).
+    Accessibility held on 2026-12-12 at 16:33; Screen Recording was not granted yet.
+  - A window on the other desktop: its desktop comes on screen (decision 62). Two windows of one app, one on each
+    desktop: each can be chosen.
+  - `hotkey: answered N ms after the press` stays under about 100 ms, also while the Mac builds something (decision 63).
 
 ## Risks
 - Focusing a window on the other desktop needs private SkyLight calls; S4 proves it live (fallback: activate the app and

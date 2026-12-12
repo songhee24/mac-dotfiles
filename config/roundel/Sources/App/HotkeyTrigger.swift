@@ -91,7 +91,13 @@ final class HotkeyTrigger {
         }
         // Accessibility can go without a word from macOS. The next ⌘Tab is then its own switcher's.
         if !Permission.accessibility.isGranted { claimCommandTab() }
+
+        let heardAt = GetCurrentEventTime()
         onPress(pressedAt)
+        // The wheel is on screen now, or a quick ⌘Tab has switched: the whole wait, as he feels it (decision 63).
+        let heardAfter = (heardAt - pressedAt) * 1000
+        let answeredAfter = (GetCurrentEventTime() - pressedAt) * 1000
+        log(String(format: "hotkey: answered %.0f ms after the press (heard after %.0f ms)", answeredAfter, heardAfter))
     }
 
     // MARK: - ⌘Tab given back

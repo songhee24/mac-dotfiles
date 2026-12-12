@@ -13,21 +13,35 @@ import Foundation
 ///   - `_AXUIElementGetWindow` has no public way at all: AX's windows have no ids and are skipped, so the list keeps
 ///     only the windows on other desktops, and the recent order holds only the windows Roundel itself switched to,
 ///     since the Switcher touches each window it focuses (S4 review L4, 2026-12-12; S4 re-check LOW-2, the same day
-///     ← "the recent order stays empty").
+///     ← "the recent order stays empty");
+///   - `_AXUIElementCreateWithRemoteToken`: for a window on another desktop that Roundel has not seen on screen yet,
+///     WindowFocus activates its app, and W, M and F do nothing.
 ///
-/// All nine were found by name on macOS 27.0.1 (2026-12-12). Their arguments are the ones open-source window managers
+/// All ten were found by name on macOS 27.0.1 (2026-12-12). Their arguments are the ones open-source window managers
 /// rely on (yabai, MIT); the code here is written fresh (AltTab, which makes the same calls, is GPL-3).
 /// `SLSWindowIsOrderedIn`'s were read by the S4 review's probe: 1 for every real window, 0 for the hidden overlays.
 @MainActor
 enum PrivateAPI {
-    // MARK: - A window's id from its AX element
+    // MARK: - A window's id from its AX element, and an element by its number
+    // (Both on any thread: AXWindowReader asks several apps at the same moment.)
 
     /// The window server's id of an AX window: the id the window server's list and SkyLight use.
-    static func windowID(of window: AXUIElement) -> CGWindowID? {
+    nonisolated static func windowID(of window: AXUIElement) -> CGWindowID? {
         guard let getWindow else { return nil }
         var windowID: CGWindowID = 0
         guard getWindow(window, &windowID) == .success, windowID != 0 else { return nil }
         return windowID
+    }
+
+    /// The app's AX element with this number, also when the app has no such element: the first question to it then
+    /// fails. This way a window on another desktop can be reached, which AX does not list. The element is named by 20
+    /// bytes: the app's pid, a zero, "coco", and the number (the layout yabai uses).
+    nonisolated static func element(number: UInt64, in pid: pid_t) -> AXUIElement? {
+        guard let createWithRemoteToken else { return nil }
+        var token = Data()
+        for field in [pid, 0, 0x636F_636F] { withUnsafeBytes(of: field) { token.append(contentsOf: $0) } }
+        withUnsafeBytes(of: number) { token.append(contentsOf: $0) }
+        return createWithRemoteToken(token as CFData)?.takeRetainedValue()
     }
 
     // MARK: - Whether the window server shows a window, and on which desktop
@@ -55,9 +69,9 @@ enum PrivateAPI {
 
     // MARK: - Bringing one window to the front, on whichever desktop
 
-    /// Makes the window's app the front app, with this window in front and key, as a click on it would. macOS moves
-    /// to the window's desktop when it is on another one. False when a call is missing or fails; the caller then
-    /// activates the app the public way.
+    /// Makes the window's app the front app, with this window in front and key. macOS stays on the desktop on screen:
+    /// it goes to the window's desktop only when the window is raised too (WindowFocus, decision 62). False when a
+    /// call is missing or fails; the caller then activates the app the public way.
     static func bringToFront(windowID: CGWindowID, of pid: pid_t) -> Bool {
         guard let getProcessForPID, let setFrontProcess, let postEventRecord else { return false }
         var process = ProcessSerialNumber()
@@ -104,6 +118,7 @@ enum PrivateAPI {
     // MARK: - The calls, looked up by name
 
     private typealias GetWindow = @convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> AXError
+    private typealias CreateWithRemoteToken = @convention(c) (CFData) -> Unmanaged<AXUIElement>?
     private typealias MainConnectionID = @convention(c) () -> Int32
     private typealias WindowIsOrderedIn = @convention(c) (Int32, CGWindowID, UnsafeMutablePointer<UInt8>) -> Int32
     private typealias CopySpacesForWindows = @convention(c) (Int32, Int32, CFArray) -> Unmanaged<CFArray>?
@@ -118,12 +133,17 @@ enum PrivateAPI {
     private typealias SystemHotkeyIsOn = @convention(c) (Int32) -> Bool
     private typealias SetSystemHotkey = @convention(c) (Int32, Bool) -> Int32
 
-    private static let hiServices = dlopen(
+    nonisolated(unsafe) private static let hiServices = dlopen(
         "/System/Library/Frameworks/ApplicationServices.framework/Frameworks/HIServices.framework/HIServices", RTLD_LAZY
     )
     private static let skyLight = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY)
 
-    private static let getWindow = function("_AXUIElementGetWindow", in: hiServices, as: GetWindow.self)
+    nonisolated private static let getWindow = function(
+        "_AXUIElementGetWindow", in: hiServices, as: GetWindow.self
+    )
+    nonisolated private static let createWithRemoteToken = function(
+        "_AXUIElementCreateWithRemoteToken", in: hiServices, as: CreateWithRemoteToken.self
+    )
     private static let getProcessForPID = function("GetProcessForPID", in: hiServices, as: GetProcessForPID.self)
     private static let mainConnectionID = function("SLSMainConnectionID", in: skyLight, as: MainConnectionID.self)
     private static let windowIsOrderedIn = function(
@@ -143,7 +163,7 @@ enum PrivateAPI {
         "SLSSetSymbolicHotKeyEnabled", in: skyLight, as: SetSystemHotkey.self
     )
 
-    private static func function<Function>(
+    nonisolated private static func function<Function>(
         _ name: String, in library: UnsafeMutableRawPointer?, as type: Function.Type
     ) -> Function? {
         guard let library, let symbol = dlsym(library, name) else {

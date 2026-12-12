@@ -90,10 +90,11 @@ enum WindowRules {
         return shownSubroles.contains(subrole)
     }
 
-    /// Whether a window only the window server lists can be one on another desktop: an ordinary window (layer 0),
-    /// not on screen, visible and not tiny. The two private lookups come after this, in `merge`.
-    private static func couldBeOnAnotherDesktop(_ window: ServerWindowInfo) -> Bool {
-        window.layer == ordinaryWindowLayer && !window.isOnScreen && window.alpha > 0
+    /// Whether a window only the window server lists can be a real one: an ordinary window (layer 0), visible and not
+    /// tiny. Where it is, and the two private lookups, come after this, in `merge`.
+    /// (← `couldBeOnAnotherDesktop`, which asked for a window off screen too: decision 63.)
+    private static func couldBeAWindow(_ window: ServerWindowInfo) -> Bool {
+        window.layer == ordinaryWindowLayer && window.alpha > 0
             && window.size.width >= smallestWindowSide && window.size.height >= smallestWindowSide
     }
 
@@ -105,16 +106,18 @@ enum WindowRules {
     /// list is roughly recent first already.
     ///
     /// - A window AX lists takes AX's entry: its title, minimized or not, on this desktop.
-    /// - A window only the server lists is on another desktop when (1) it could be one, (2) the server shows it
-    ///   (`isOrderedIn`), or its app is hidden, since ⌘H orders an app's windows out (UNCONFIRMED: decision 33's
-    ///   known limit, settled by the S4 live gate's ⌘H line), and (3) it is on some desktop (`isOnADesktop`). Its
+    /// - A window only the server lists, off screen, is on another desktop when (1) it could be one, (2) the server
+    ///   shows it (`isOrderedIn`), or its app is hidden, since ⌘H orders an app's windows out (UNCONFIRMED: decision
+    ///   33's known limit, settled by the S4 live gate's ⌘H line), and (3) it is on some desktop (`isOnADesktop`). Its
     ///   title is its name, or its app's name without Screen Recording.
+    /// - A window only the server lists, on screen, is an overlay, since AX would list a real one. But an app in
+    ///   `lateApps` has not answered AX yet, so there it counts as a window (decision 63).
     /// - The app passes the two private lookups; each is asked only when the checks before it have passed.
     ///
     /// 2026-12-12 (S4 review H1) ← step (2) was not there: an ordered-out window that keeps its desktop (measured:
     /// Chrome's 1350 × 258 overlay on Desktop 2, a hidden Keychain panel) was listed as on another desktop, a ghost.
     static func merge(
-        apps: [RunningApp], axWindows: [AXWindowInfo], serverWindows: [ServerWindowInfo],
+        apps: [RunningApp], axWindows: [AXWindowInfo], lateApps: Set<pid_t>, serverWindows: [ServerWindowInfo],
         isOrderedIn: (CGWindowID) -> Bool, isOnADesktop: (CGWindowID) -> Bool
     ) -> [WindowEntry] {
         let listedApps = Dictionary(
@@ -133,15 +136,17 @@ enum WindowRules {
         let windowIDsAXKnows = Set(axWindows.map(\.windowID))
 
         // The server's list, front to back: AX's entry where AX knows the window, else maybe a window on another
-        // desktop.
+        // desktop, or one its late app has not told of yet.
         let inServerOrder = serverWindows.compactMap { window -> WindowEntry? in
             if let axEntry = axEntryByID[window.windowID] { return axEntry }
             guard !windowIDsAXKnows.contains(window.windowID), let app = listedApps[window.pid],
-                  couldBeOnAnotherDesktop(window),
-                  app.isHidden || isOrderedIn(window.windowID),
-                  isOnADesktop(window.windowID)
+                  couldBeAWindow(window)
             else { return nil }
-            return entry(window, onAnotherDesktopOf: app)
+            if window.isOnScreen {
+                return lateApps.contains(app.pid) ? entry(window, of: app, onAnotherDesktop: false) : nil
+            }
+            guard app.isHidden || isOrderedIn(window.windowID), isOnADesktop(window.windowID) else { return nil }
+            return entry(window, of: app, onAnotherDesktop: true)
         }
         let windowIDsTheServerLists = Set(serverWindows.map(\.windowID))
         let onlyInAX = axEntries.filter { !windowIDsTheServerLists.contains($0.windowID) }.map { $0.entry }
@@ -156,11 +161,13 @@ enum WindowRules {
         )
     }
 
-    private static func entry(_ window: ServerWindowInfo, onAnotherDesktopOf app: RunningApp) -> WindowEntry {
+    private static func entry(
+        _ window: ServerWindowInfo, of app: RunningApp, onAnotherDesktop: Bool
+    ) -> WindowEntry {
         let name = window.name.flatMap { $0.isEmpty ? nil : $0 }
         return WindowEntry(
             windowID: window.windowID, pid: app.pid, appName: app.name, title: name ?? app.name,
-            isMinimized: false, isAppHidden: app.isHidden, isOnAnotherDesktop: true
+            isMinimized: false, isAppHidden: app.isHidden, isOnAnotherDesktop: onAnotherDesktop
         )
     }
 

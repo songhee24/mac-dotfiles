@@ -9,6 +9,9 @@ import ApplicationServices
 /// only for the other one, but since macOS 14 a background app's request to activate another app may be refused
 /// (cooperative activation), and a quick ⌘Tab must not hang on that. Without the private calls it falls back to that
 /// public way: activate the app (macOS moves to a desktop that holds its windows), then AX raise.
+/// 2026-12-12 (decision 62, Akara: "it doesnt switch to google window"): the SkyLight pair alone never changes the
+/// desktop (measured: 0 of 5 times; with the AX raise after it 6 of 6). So a window on another desktop is raised too,
+/// through an element AX does not list (AXWindowReader). (← such a window had no element here, so no raise.)
 @MainActor
 final class WindowFocus {
     private let catalog: WindowCatalog
@@ -27,8 +30,7 @@ final class WindowFocus {
             open(app)
             return
         }
-        // AX knows the window when it is on this desktop or minimized; one on another desktop has no element.
-        let axWindow = catalog.axElement(of: windowID)
+        let axWindow = catalog.axElement(of: windowID, in: entry.pid)
 
         // 1. Back from the Dock, and its app shown again.
         if entry.isMinimized, let axWindow {
@@ -37,13 +39,21 @@ final class WindowFocus {
         }
         if entry.isAppHidden { app.unhide() }
 
-        // 2. Its app to the front with this window key, on the window's desktop.
+        // Nothing to raise on the other desktop: only activating the app takes macOS to a desktop with its windows,
+        // and only while the app is not in front yet, so step 2 is left out (measured: 6 of 6 times, after it 1 of 6).
+        if axWindow == nil, entry.isOnAnotherDesktop {
+            log("focus: no AX element for \(entry.logText), so its app is activated")
+            activate(app)
+            return
+        }
+
+        // 2. Its app to the front with this window key.
         if !PrivateAPI.bringToFront(windowID: windowID, of: entry.pid) {
             log("focus: the private SkyLight calls did not work, so \(entry.appName) is activated the public way")
             activate(app)
         }
 
-        // 3. In front of the app's other windows.
+        // 3. In front of the app's other windows. The raise also brings the window's desktop on screen.
         if let axWindow {
             report(AXUIElementSetAttributeValue(axWindow, kAXMainAttribute as CFString, kCFBooleanTrue), "make main")
             report(AXUIElementPerformAction(axWindow, kAXRaiseAction as CFString), "raise")

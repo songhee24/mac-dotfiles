@@ -23,7 +23,7 @@ permissions.start()
 
 // Every AX call of this process waits at most this long for an app's answer, not macOS's 6 s: the window list is built
 // while the key tap holds the keyboard, so one app that hangs must not hold it for seconds (decision 32).
-AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), WindowCatalog.axAnswerTimeout)
+AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), AXWindowReader.answerTimeout)
 
 // The windows of a wheel that opens; their recent order, seeded now with the window in use; the switch to one; the
 // action keys on one (S7), whose answers from macOS it hears from now on.
@@ -32,6 +32,9 @@ let focusTracker = FocusTracker()
 focusTracker.start()
 let windowFocus = WindowFocus(catalog: catalog)
 let windowActions = WindowActions(catalog: catalog)
+// One list is read now, for the first ⌘Tab: an app's first answer takes about 20 ms (measured 2026-12-12), and what it
+// says of its windows is there when it is late (decision 63).
+_ = catalog.windows()
 
 // ⌘Tab reaches the switcher; while the wheel is open the key tap hears its keys and the wheel's panel its mouse; the
 // switcher turns the tap on and off and shows and hides the panel. The tap is made now, so the first ⌘Tab is quick;

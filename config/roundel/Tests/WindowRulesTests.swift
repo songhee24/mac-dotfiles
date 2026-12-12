@@ -62,14 +62,50 @@ private func serverWindow(
 
 /// The merge. Two sets stand in for the private lookups: `onADesktop` names the windows that are on some desktop,
 /// `orderedOut` the windows the window server does not show (every other window is ordered in, as real ones are).
+/// `late`: the apps that have not answered AX yet.
 private func merged(
-    _ apps: [RunningApp], ax: [AXWindowInfo] = [], server: [ServerWindowInfo] = [], onADesktop: Set<CGWindowID> = [],
-    orderedOut: Set<CGWindowID> = []
+    _ apps: [RunningApp], ax: [AXWindowInfo] = [], late: [RunningApp] = [], server: [ServerWindowInfo] = [],
+    onADesktop: Set<CGWindowID> = [], orderedOut: Set<CGWindowID> = []
 ) -> [WindowEntry] {
     WindowRules.merge(
-        apps: apps, axWindows: ax, serverWindows: server,
+        apps: apps, axWindows: ax, lateApps: Set(late.map(\.pid)), serverWindows: server,
         isOrderedIn: { !orderedOut.contains($0) }, isOnADesktop: { onADesktop.contains($0) }
     )
+}
+
+/// An app that has not answered AX yet may have a window on screen that it never told of (decision 63). Left out, it
+/// would be the very window in use, and a quick ⌘Tab would then go to the wrong one.
+@Suite struct MergingWhileAnAppIsLate {
+    @Test func itsWindowOnScreenIsListedUnderTheAppsName() {
+        let list = merged([chrome], late: [chrome], server: [serverWindow(11, of: chrome, onScreen: true)])
+
+        #expect(list == [window(11, app: "Google Chrome", pid: 500, title: "Google Chrome")])
+    }
+
+    @Test func onceItHasAnsweredAWindowItDidNotTellOfIsAnOverlay() {
+        let list = merged([chrome], server: [serverWindow(11, of: chrome, onScreen: true)])
+
+        #expect(list == [])
+    }
+
+    @Test func itsTooltipsAndItsThinOrInvisibleWindowsAreNotListed() {
+        let list = merged([chrome], late: [chrome], server: [
+            serverWindow(12, of: chrome, onScreen: true, layer: 3),
+            serverWindow(13, of: chrome, onScreen: true, size: CGSize(width: 400, height: 24)),
+            serverWindow(14, of: chrome, onScreen: true, alpha: 0),
+        ])
+
+        #expect(list == [])
+    }
+
+    @Test func aWindowItToldOfBeforeAsNoRealWindowStaysOut() {
+        let palette = axWindow(15, of: chrome, subrole: kAXFloatingWindowSubrole)
+        let list = merged([chrome], ax: [palette], late: [chrome], server: [
+            serverWindow(15, of: chrome, onScreen: true),
+        ])
+
+        #expect(list == [])
+    }
 }
 
 @Suite struct MergingAXWithTheWindowServer {
@@ -274,6 +310,7 @@ private func merged(
         _ = WindowRules.merge(
             apps: [chrome],
             axWindows: [axWindow(51, of: chrome)],
+            lateApps: [],
             serverWindows: [
                 serverWindow(51, of: chrome),
                 serverWindow(52, of: chrome, onScreen: true),
