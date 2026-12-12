@@ -11,7 +11,7 @@ enum StillCheck {
 
     /// True when every pixel has the same colour, its alpha left out: all clear, all black, any one colour, or the
     /// window's shape in black with its round corners clear. Every pixel is read (a still is the centre slot's size,
-    /// about 250 × 160 pixels), so one line of text on a dark window counts as a picture.
+    /// at most 312 × 196 pixels), so one line of text on a dark window counts as a picture.
     ///
     /// 2026-12-12 (S6 review): the alpha is left out, and the colours are premultiplied, so a clear pixel and a black
     /// one are the same colour, as are a black shape's soft edges. Comparing only the opaque pixels, as the review

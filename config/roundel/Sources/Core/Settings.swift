@@ -19,8 +19,9 @@ enum Settings {
     static let wheelSize: CGFloat = 620
 
     /// The box a window's picture is fitted into, in its slice (decision 66), in the shape of a window that fills his
-    /// screen: as large as the ring has room for with this many slices on it. The chosen one is a tenth larger, and still
-    /// clear of its neighbours, the centre and the ring's edge. (← 98 × 62 and 74 × 46 on the smaller wheel.)
+    /// screen: as large as the ring has room for with this many slices on it. The chosen one is a tenth larger, and its
+    /// picture still clear of its neighbours, the centre and the ring's edge.
+    /// (← 98 × 62 and 74 × 46 on the smaller wheel.)
     static func slicePictureBox(sliceCount: Int, isChosen: Bool) -> CGSize {
         let resting = sliceCount <= 8 ? CGSize(width: 128, height: 80) : CGSize(width: 94, height: 58)
         return isChosen ? CGSize(width: resting.width * 1.1, height: resting.height * 1.1) : resting

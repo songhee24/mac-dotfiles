@@ -142,18 +142,18 @@ private func isClose(_ a: CGPoint, _ b: CGPoint) -> Bool {
 /// The centre's picture keeps its window's shape inside the slot (S6, 2026-12-12): the still is taken at that size, and
 /// the card is drawn at it.
 @Suite struct APictureInTheCentreSlot {
-    private let slot = CGSize(width: 124, height: 78)
+    private let slot = CGSize(width: 156, height: 98)
 
     @Test func aWideWindowFillsTheSlotsWidth() {
-        #expect(WheelGeometry.fitted(CGSize(width: 1600, height: 800), into: slot) == CGSize(width: 124, height: 62))
+        #expect(WheelGeometry.fitted(CGSize(width: 1600, height: 800), into: slot) == CGSize(width: 156, height: 78))
     }
 
     @Test func aTallWindowFillsTheSlotsHeight() {
-        #expect(WheelGeometry.fitted(CGSize(width: 400, height: 800), into: slot) == CGSize(width: 39, height: 78))
+        #expect(WheelGeometry.fitted(CGSize(width: 400, height: 800), into: slot) == CGSize(width: 49, height: 98))
     }
 
     @Test func aWindowShapedLikeTheSlotFillsIt() {
-        #expect(WheelGeometry.fitted(CGSize(width: 1240, height: 780), into: slot) == slot)
+        #expect(WheelGeometry.fitted(CGSize(width: 1560, height: 980), into: slot) == slot)
     }
 
     @Test func aWindowWithNoSizeFitsAsNothing() {
@@ -185,10 +185,11 @@ private func isClose(_ a: CGPoint, _ b: CGPoint) -> Bool {
         }
     }
 
-    @Test func theChosenPictureAndItsNumberStayBetweenTheCentreAndTheRingsEdge() throws {
+    @Test func theChosenPictureStaysOnTheRingAndItsNumberOffTheCentre() throws {
         // As SliceCard draws them: the card 6 pt above its slice's point, its number in a dot of radius 8 whose centre is
         // 3 pt in from the card's top left corner. The centre's disc has the radius 122, the ring's edge 300. Before
         // decision 69 the disc cut the number of the third of six slices.
+        // The number may stand over the ring's edge: by 1 to 3 pt for the last of 5 to 8 slices (decision 71).
         for sliceCount in 2...Settings.slicesPerPage {
             let size = Settings.slicePictureBox(sliceCount: sliceCount, isChosen: true)
             for index in 0..<sliceCount {

@@ -20,9 +20,9 @@ struct StillRequest: Equatable {
 ///      changes nothing.
 ///   3. Pictures are kept from wheel to wheel, so the next wheel shows the last ones at once and its own stills replace
 ///      them in place (the global no-flicker rule). A window without one shows its app's icon.
-///   4. A wheel that opens lets go the pictures of windows closed since the last one, and every picture when Screen
-///      Recording is not granted. Without it no still is taken either: a ScreenCaptureKit call could raise macOS's
-///      prompt (decision 10).
+///   4. A wheel that opens lets go the pictures of windows that are gone (an app may keep a closed one, hidden), and
+///      every picture when Screen Recording is not granted. Without it no still is taken either: a ScreenCaptureKit
+///      call could raise macOS's prompt (decision 10).
 ///      (← Let go when its window was off the wheel's list, so one list without it cost a window its picture.)
 ///
 /// Each call returns a new value; the old one stays as it was.

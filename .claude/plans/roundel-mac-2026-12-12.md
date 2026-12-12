@@ -691,8 +691,9 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     - Core's `WindowPictures` (← `PreviewRequests`): a wheel that opens takes one still of every window on its list, all at
       once, the second page's too. The last pictures stay in memory, so the next wheel shows them at once, and each new
       still replaces its own in place. An older still never replaces a newer one; a blank or failed one changes nothing;
-      a minimized window keeps the picture it had. The next wheel after a window was closed lets its picture go, and all
-      of them when Screen Recording was taken away.
+      a minimized window keeps the picture it had. The next wheel after a window is gone lets its picture go (an app may
+      keep a closed one, hidden), and all of them when Screen Recording was taken away. The wheel's views keep the still
+      they drew last; nothing is ever written to disk.
     - The centre shows the same still, larger. A window without one shows its app's icon there at once (← decision 42: the
       last window's picture stayed, under the new window's name).
     - Measured with a test tool that has the permission, on 7 windows and a busy Mac: 130 to 250 ms for all stills at once,
@@ -734,17 +735,20 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     - Checked with a tool that switches desktops as Roundel does and reads the list for 0.8 s each time: 56 of 165 lists
       lacked windows before, 0 of 128 after. The two new lookups take 0.1 and 0.03 ms; a list takes as long as before.
     - A picture is let go when ScreenCaptureKit's list of open windows lacks its window (← when the wheel's list did).
-    - Roundel takes the first pictures as it starts, so the first wheel after a login or an install has them too.
+    - Roundel takes the first pictures as it starts, so the first wheel after a login or an install has those of the
+      windows open by then. A window opened later gets its picture a moment after that wheel opens.
 69. (2026-12-12 ~18:43, Akara: "also can you make wheel bigger but not like the 3A bigger wheel with bigger pictures
     little less than 3") The wheel is 620 pt wide (← 500; look 3 was 660), the ring from 126 to 300 pt. It is look 4 of
     `config/roundel/prototype/slice-pictures.html`. The pictures are fitted into 128 × 80 pt with up to 8 slices and into
     94 × 58 pt with 9 to 12 (← 98 × 62 and 74 × 46), the centre's into 156 × 98 pt (← 124 × 78). Icons and texts grew too.
-    - The sizes are the largest at which the chosen picture, its icon and its number touch no neighbour, not the centre
-      and not the ring's edge, for every number of windows. On the smaller wheel the centre cut the number of the third of
-      six windows by 4 pt. A test holds this.
+    - The sizes are the largest at which the chosen picture touches no neighbour, not the centre and not the ring's edge,
+      and its number not the centre, for every number of windows. On the smaller wheel the centre cut the number of the
+      third of six windows by 4 pt. A test holds this. (← "its icon and its number" touched none of the three: the last
+      one's number stands over the ring's edge with 5 to 8 windows, decision 71.)
     - The wheel is drawn faster than before, although it is bigger. The first frame with 6 windows takes 5.4 ms (← 10), with
       12 windows 6.4 ms (← 13), on a busy Mac. Blurring a shadow for every icon at every opening took all that time (the
-      review of decision 66 found it); one shadow is blurred once now, and the pixels differ by 10 of 255 at most.
+      review of decision 66 found it); one shadow is blurred once now. On a Retina screen the pixels differ by 10 of 255 at
+      most at a resting icon and by 16 at the chosen one; on a 1x screen by up to 40, on white. By eye they look the same.
     - The centre keeps S6's card on purpose, not the mockup's: round corners of 8 pt, .95 opaque, the app's icon in its
       corner.
 70. (2026-12-12 ~19:15, the review of decisions 66 and 67: a separate Opus review, "merge-ready": 1 MEDIUM, 7 LOW)
@@ -756,6 +760,25 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     - LOW-5: a still that never comes back leaves its wheel without the `preview: N stills` line, and that is the sign.
     - LOW-4, accepted: after M, an app that answers later than 250 ms still loses its slice until the list is read again,
       and one app that hangs holds the wheel's keys for 250 ms at each action key.
+71. (2026-12-12 ~20:30, the review of decisions 68 to 70: a separate Opus review, "merge-ready": 1 MEDIUM, 5 LOW)
+    - MEDIUM-1: 7 mistakes the review made on purpose in the new rules passed every test. 13 were tried again on copies
+      after this round, and each fails a test. "On the desktop in use before and after, unknown counts as yes" was a
+      closure in the catalog, where no test reaches; it is `WindowRules.isOnTheDesktopInUse` in Core now.
+    - LOW-1: an answer of the two desktop lookups that cannot be read (macOS gives it in another shape one day) counts as
+      unknown. It counted as "on no desktop", so every window on another desktop would have left the wheel.
+    - LOW-2: decision 69 said the number never passes the ring's edge. It does by 1 to 3 pt, for the last of 5 to 8
+      windows. He approved that look at 19:39, so it stays, and the texts are right now.
+    - LOW-3, 4, 5: the README says only that the pictures stay in memory and never reach the disk; three numbers from the
+      smaller wheel are gone; decision 68 names the windows the first wheel has pictures of.
+    - Accepted: a list read just as a slide ends may show an app's overlay as a slice, for that one wheel.
+    - Still UNCONFIRMED, in the S10 list: full-screen windows and Split View, and what macOS shows at login now that
+      Roundel takes stills as it starts.
+72. (2026-12-12 ~20:25, found when the gate waited at a password window behind his lock screen, as at 04:17) Every signed
+    build asks for his login password until he clicks "Always Allow" in that window once. He answered 28 of them on
+    2026-12-12, each with "Allow", which holds for one signature. macOS's log tells the two apart: `process ==
+    "securityd" AND category == "kcacl"` says "user approved 'allow'" or "user approved 'always allow'". The README
+    names the button. A session signs only while his screen is open; behind a locked one it runs the gate as decision 37
+    has it.
 
 ## Slices (one PR each, in order; briefs in `.claude/plans/roundel/`)
 - S1 core-wheel: slice geometry + paging + the test harness — gate `bash config/roundel/test.sh`
@@ -992,11 +1015,14 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
   - After the next login, with AltTab's Start at login off: the start lines again, and ⌘Tab opens the wheel. (It is
     UNCONFIRMED whether the Dock turns its own ⌘Tab on again as it starts. This can be checked after the merge.)
   - Both permissions hold after this rebuild (decision 17's open point).
-    Accessibility held on 2026-12-12 at 16:33; Screen Recording was not granted yet.
-  - A window on the other desktop: its desktop comes on screen (decision 62). Two windows of one app, one on each
-    desktop: each can be chosen.
+    ✅ Both held over the rebuild of 2026-12-12, 19:19.
+  - A window on the other desktop: its desktop comes on screen (decision 62). ✅ 2026-12-12, 17:17 to 19:39: all 52 of his
+    switches, each one confirmed in macOS's own log, 376 to 480 ms after the release. The check: `log show --predicate
+    'process == "WindowServer" AND category == "packages"'` has "perform space switch for window <its id in hex>" and
+    "current space changed <old> -> <new>". Two windows of one app, one on each desktop: each can be chosen.
   - `hotkey: answered N ms after the press` stays under about 100 ms, also while the Mac builds something (decision 63).
-    Eight presses on 2026-12-12, 17:17 to 17:19: 30 to 75 ms.
+    Eight presses on 2026-12-12, 17:17 to 17:19: 30 to 75 ms. With pictures and the bigger wheel, nine at 19:39: 31 to
+    67 ms, and 123 ms for the first one after Roundel started.
   - ⌘Tab again right after a switch: the first press opens the wheel (decision 64).
     15 presses on 2026-12-12, 17:47 to 17:53, several within a second of a switch: each opened the wheel, in 21 to 61 ms.
   - A click on the menu-bar triangle puts Roundel in the Screen & System Audio Recording list (decision 65). ⌘Tab works
@@ -1008,11 +1034,19 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
 - S10 pictures: a still of its window in every slice (decision 66) — gate + build + live check with Screen Recording.
   On `feat/roundel-cmd-tab` (2026-12-12). S6's live gate is in it: the centre shows the same stills. The live gate:
   - Each slice shows its window's picture. The next wheel has them all at once, and the new ones come in with no flicker.
+    ✅ 2026-12-12 19:39, nine wheels of six windows. His words: "yes seems now all good", to "Is the size right?" and
+    "Does every slice have its picture?" (decisions 68 and 69). The log agrees for the eight after the first: each had a
+    still of every window from the wheel before. The first one's came from Roundel's start, whose `preview:` line names
+    no windows, so there only his eyes saw them.
   - `preview: N stills in X ms` on every wheel, and a `no picture (…)` line for each window without one. Written down: a
     window on Desktop 2, a minimized one, a hidden app's, Ghostty's see-through one.
   - `hotkey: answered N ms` and `focus: done in X ms` stay as they were before the pictures, also on quick ⌘Tabs.
-  - macOS's screen-recording indicator, or a periodic "continue to allow" prompt, is written down.
-  - `ps -o %cpu=` shows 0.0 after 60 s idle.
+    ✅ 2026-12-12 19:39, nine wheels: answered in 31 to 67 ms (17:17 to 17:19, before the pictures: 30 to 75), focus done
+    in 13 to 62 ms (17:47 to 17:53: 10 to 82). The first press after Roundel started took 123 ms and its focus 182 ms.
+  - macOS's screen-recording indicator, or a periodic "continue to allow" prompt, is written down; at login too, where
+    Roundel takes its first stills (decision 68).
+  - ⌘Tab over a full-screen window and in Split View: each window has one slice, and nothing else has one (decision 71).
+  - `ps -o %cpu=` shows 0.0 after 60 s idle. ✅ 2026-12-12: 0.0, no CPU time at all in 20 s, 10 MB of memory.
   - Without the permission: the icons, and the triangle in the menu bar.
   - ⌘Tab again within half a second of a switch to the other desktop: the wheel has every window, with its picture
     (decision 68). The first wheel after Roundel starts has the pictures too.

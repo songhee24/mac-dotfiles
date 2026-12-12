@@ -31,16 +31,15 @@ final class WindowCatalog {
         )
         // 4. Merged by id. The private lookups tell a window on another desktop from one on the desktop in use, and
         //    from one the window server does not show (an app's overlay, a window closed to the menu bar).
-        //    A slide to another desktop may end while the apps answer, so a desktop counts as in use only when it was
-        //    so before and after (decision 68).
+        //    A slide to another desktop may end while the apps answer, so the desktops in use are read before and after
+        //    that (decision 68).
         let desktopsInUseAfter = PrivateAPI.desktopsInUse()
         let windows = WindowRules.merge(
             apps: apps, axWindows: axWindows, lateApps: lateApps, serverWindows: serverWindows,
-            isOnTheDesktopInUse: { windowID in
-                // Unknown counts as yes: what is on screen then counts as on this desktop.
-                guard let desktopsInUseBefore, let desktopsInUseAfter, let desktops = PrivateAPI.desktops(of: windowID)
-                else { return true }
-                return !desktops.isDisjoint(with: desktopsInUseBefore.intersection(desktopsInUseAfter))
+            isOnTheDesktopInUse: {
+                WindowRules.isOnTheDesktopInUse(
+                    PrivateAPI.desktops(of: $0), before: desktopsInUseBefore, after: desktopsInUseAfter
+                )
             },
             isOrderedIn: { PrivateAPI.isOrderedIn($0) }, isOnADesktop: { PrivateAPI.isOnADesktop($0) }
         )

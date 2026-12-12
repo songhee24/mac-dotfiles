@@ -4,7 +4,8 @@ import CoreGraphics
 //
 // The file reads in the order a list is made:
 //   1. what the catalog read: the window server's windows, the running apps, AX's windows
-//   2. the rules: which apps, which AX windows, which window-server windows
+//   2. the rules: which apps, which AX windows, which window-server windows, and which of these are on the desktop in
+//      use
 //   3. the merge
 //   4. the apps without windows, after every window (S7, 2026-12-12)
 // (2026-12-12, S4 re-check LOW-3 ← point 1 named the running apps first; the catalog reads the window server first
@@ -91,11 +92,22 @@ enum WindowRules {
     }
 
     /// Whether a window only the window server lists can be a real one: an ordinary window (layer 0), visible and not
-    /// tiny. Where it is, and the two private lookups, come after this, in `merge`.
+    /// tiny. Where it is, and the three private lookups, come after this, in `merge`.
     /// (← `couldBeOnAnotherDesktop`, which asked for a window off screen too: decision 63.)
     private static func couldBeAWindow(_ window: ServerWindowInfo) -> Bool {
         window.layer == ordinaryWindowLayer && window.alpha > 0
             && window.size.width >= smallestWindowSide && window.size.height >= smallestWindowSide
+    }
+
+    /// Whether a window on `desktops` is on the desktop in use, one on each screen. `before` and `after` are the
+    /// desktops in use read before and after the apps answered: a slide to another desktop may end in between, so only
+    /// one that was in use both times counts (decision 68).
+    ///
+    /// Unknown counts as yes, as everything on screen did before decision 68: nil, when a call is missing or fails, and
+    /// no desktop in use at all, when its answer cannot be read.
+    static func isOnTheDesktopInUse(_ desktops: Set<Int>?, before: Set<Int>?, after: Set<Int>?) -> Bool {
+        guard let desktops, let before, let after, !before.isEmpty, !after.isEmpty else { return true }
+        return !desktops.isDisjoint(with: before.intersection(after))
     }
 
     // MARK: - 3. The merge

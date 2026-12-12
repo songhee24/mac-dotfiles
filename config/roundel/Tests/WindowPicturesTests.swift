@@ -143,6 +143,15 @@ private func openWithPictures(_ windows: [WindowEntry], named name: String = "pi
         #expect(windowTenClosed.picture(of: 11) == "picture of 11")
     }
 
+    @Test func lettingPicturesGoLeavesTheWheelsOwnStillsAlone() throws {
+        // The app does it while the wheel's stills are still out (WindowPreviews.take).
+        let opened = open([window(10)])
+        let letGo = opened.state.keepingPictures(ofOpen: [10])
+
+        #expect(letGo.answered(try #require(opened.take.first), with: "picture of 10").picture(of: 10) == "picture of 10")
+        #expect(letGo.refreshed(with: [window(10), window(11)]).take == [StillRequest(id: 2, windowID: 11)])
+    }
+
     @Test func aWindowThatOneListLackedKeepsItsPicture() {
         // Found live, 2026-12-12 (decision 68): a list read while macOS slid to another desktop lacked four windows, and
         // the next wheel opened without their pictures.

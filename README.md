@@ -77,7 +77,7 @@ the mouse and letting go of ⌘ work there. W and Q then reach the app in front,
   Roundel asks for it once each time it starts.
 - **Screen & System Audio Recording** — the window pictures. Click Roundel's triangle in the menu bar, then turn
   Roundel on in the list. Without it the wheel shows the apps' icons. The pictures stay in Roundel's memory, for the
-  next wheel; the first wheel after a window was closed lets its picture go. They are never written to disk.
+  next wheel, and are never written to disk.
 
 While one is missing, a warning triangle shows in the menu bar; a click opens the list of the first one missing. When
 macOS then offers to quit and reopen Roundel, both answers are fine. If the pictures still do not show, restart Roundel:
@@ -85,12 +85,12 @@ macOS then offers to quit and reopen Roundel, both answers are fine. If the pict
 
 **The certificate.** `build.sh` signs Roundel with the keychain identity "Roundel Local Signing" when there is one, so
 a rebuild keeps both permissions. The first build signed with it may show a keychain dialog for `codesign`: type the
-login password and click **Always Allow**, once. Without the certificate (a new Mac) Roundel is signed ad-hoc: macOS
-then takes every rebuild for a new app, and both permissions must be given again (in each list remove Roundel with
-**−** and add it with **+**). To make the certificate, once: Keychain Access › Certificate Assistant › Create a
-Certificate…, name `Roundel Local Signing`, Identity Type *Self-Signed Root*, Certificate Type *Code Signing*, tick
-*Let me override defaults*, Continue, Validity Period `3650` days (the default is 365), then Continue through the
-other pages as they are, and Create. Then `bash install.sh` builds once more, signed with it, and the permissions are
+login password and click **Always Allow**, once (**Allow** asks again at every build). Without the certificate (a new
+Mac) Roundel is signed ad-hoc: macOS then takes every rebuild for a new app, and both permissions must be given again
+(in each list remove Roundel with **−** and add it with **+**). To make the certificate, once: Keychain Access ›
+Certificate Assistant › Create a Certificate…, name `Roundel Local Signing`, Identity Type *Self-Signed Root*,
+Certificate Type *Code Signing*, tick *Let me override defaults*, Continue, Validity Period `3650` days (the default is
+365), then Continue through the other pages as they are, and Create. Then `bash install.sh` builds once more, signed with it, and the permissions are
 given once more; after that they stay. When it expires, delete it in Keychain Access and make a new one the same way
 (`codesign` stops when two certificates carry that name); the first build signed with the new one needs both
 permissions once more.

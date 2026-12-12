@@ -65,17 +65,19 @@ enum PrivateAPI {
         desktops(of: windowID).map { !$0.isEmpty } ?? true
     }
 
-    /// The desktops the window is on, by macOS's numbers for them; nil when the call is missing or fails.
+    /// The desktops the window is on, by macOS's numbers for them; nil when the call is missing or fails, or its answer
+    /// cannot be read.
     static func desktops(of windowID: CGWindowID) -> Set<Int>? {
         guard let mainConnectionID, let copySpacesForWindows,
               let spaces = copySpacesForWindows(mainConnectionID(), allSpaces, [NSNumber(value: windowID)] as CFArray)
         else { return nil }
-        return Set(spaces.takeRetainedValue() as? [Int] ?? [])
+        return (spaces.takeRetainedValue() as? [Int]).map { Set($0) }
     }
 
-    /// The desktop in use on each screen; nil when the call is missing or fails. While macOS slides to another desktop
-    /// the old one stays in use until the slide ends, about 0.4 s after the switch (measured 2026-12-12, decision 68;
-    /// the lookup above has an option for "current" desktops only, but during a slide it counts both).
+    /// The desktop in use on each screen; nil when the call is missing or fails, empty when its answer cannot be read.
+    /// While macOS slides to another desktop the old one stays in use until the slide ends, about 0.4 s after the
+    /// switch (measured 2026-12-12, decision 68; the lookup above has an option for "current" desktops only, but during
+    /// a slide it counts both).
     static func desktopsInUse() -> Set<Int>? {
         guard let mainConnectionID, let copyManagedDisplaySpaces,
               let screens = copyManagedDisplaySpaces(mainConnectionID())?.takeRetainedValue() as? [[String: Any]]
