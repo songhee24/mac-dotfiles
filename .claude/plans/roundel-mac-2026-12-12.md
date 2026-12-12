@@ -309,6 +309,12 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
       - `preview: window <id>, no picture (<why>) in X ms`
       - `preview: ScreenCaptureKit listed N windows in X ms`, once per wheel
       Stills are never written to disk.
+    - UNCONFIRMED until the live gate (nothing here ran ScreenCaptureKit):
+      - whether it gives a picture of a window on Desktop 2 or of a hidden app (if not: `blank` or an error, and the
+        icon);
+      - whether macOS 27 shows its capture indicator, or a periodic "continue to allow" prompt, for these stills;
+      - the time per still and for the window list;
+      - what the permission check at open adds to `show: drawn in X ms`.
 43. (S6, 2026-12-12) Permissions; this settles decision 29's open point.
     - The menu-bar item shows while Accessibility or Screen Recording is missing. Its image description and tooltip
       name what is missing ("Roundel needs Screen Recording").
