@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- PROTOTYPE, throwaway (2026-12-12). Question: how should each slice of the wheel show a picture of its window?
      (Akara: a screenshot of the open window in every slice, to see what is open.) Three looks side by side, at the size
-     they have on screen. Tab, the arrow keys or the mouse choose a slice; "12 windows" shows a full page.
+     they have on screen, and look 4, the wheel's size since decision 69. Tab, the arrow keys or the mouse choose a slice; "12 windows" shows a full page.
      Open it by double-click. The windows are made up, drawn at a real window's size (1710 × 1073) and scaled down, so
      the pictures are as readable as real ones would be. The wheel itself is roundel-prototype.html's variant A2. -->
 <html lang="en">
@@ -28,7 +28,7 @@
 </head>
 <body>
 <header>
-  <h1>Which wheel: 1, 2 or 3?</h1>
+  <h1>Which wheel: 1, 2 or 3? He chose 1, then 4</h1>
   <span><button data-count="7" class="on">7 windows</button> <button data-count="12">12 windows</button></span>
   <span><kbd>Tab</kbd> or the mouse chooses a slice</span>
 </header>
@@ -116,6 +116,7 @@ const LOOKS = [
   { name: "Small pictures, the wheel stays as big as now", size: 500, r1: 112, r2: 236, centre: 124, icon: 24, card: n => n <= 8 ? 98 : 74 },
   { name: "The picture fills the whole slice", size: 500, r1: 112, r2: 236, centre: 124, icon: 34, fills: true },
   { name: "A bigger wheel with bigger pictures", size: 660, r1: 138, r2: 322, centre: 172, icon: 32, card: n => n <= 8 ? 144 : 104 },
+  { name: "His pick: look 1, a little smaller than 3", size: 620, r1: 126, r2: 300, centre: 156, icon: 30, card: n => n <= 8 ? 128 : 94 },
 ];
 let wins = SEVEN, chosen = 1;
 const pictures = {};

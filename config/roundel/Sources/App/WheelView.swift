@@ -6,8 +6,9 @@ import AppKit
 /// redraw changes only what changed, in place: cycling never flickers, and the slices move only when their count
 /// changes.
 ///
-/// The look spec is prototype/roundel-prototype.html, variant A2 (`wheelA2()`): a 500 pt square, the ring between the
-/// radii 112 and 236 (Settings). The prototype's y grows downward, this view's upward (AppKit, WheelGeometry).
+/// The look spec is prototype/roundel-prototype.html, variant A2 (`wheelA2()`), in the size of look 4 of
+/// prototype/slice-pictures.html: a 620 pt square, the ring between the radii 126 and 300 (Settings, decision 69). The
+/// prototypes' y grows downward, this view's upward (AppKit, WheelGeometry).
 ///
 /// The file reads in the order of a redraw: the picture comes in (this view) · the ring, its dividers, the chosen
 /// slice's wedge and rim (RingDrawing, below) · then AppKit draws the slices and the centre on top.

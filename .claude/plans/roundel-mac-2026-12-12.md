@@ -735,6 +735,18 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
       lacked windows before, 0 of 128 after. The two new lookups take 0.1 and 0.03 ms; a list takes as long as before.
     - A picture is let go when ScreenCaptureKit's list of open windows lacks its window (← when the wheel's list did).
     - Roundel takes the first pictures as it starts, so the first wheel after a login or an install has them too.
+69. (2026-12-12 ~18:43, Akara: "also can you make wheel bigger but not like the 3A bigger wheel with bigger pictures
+    little less than 3") The wheel is 620 pt wide (← 500; look 3 was 660), the ring from 126 to 300 pt. It is look 4 of
+    `config/roundel/prototype/slice-pictures.html`. The pictures are fitted into 128 × 80 pt with up to 8 slices and into
+    94 × 58 pt with 9 to 12 (← 98 × 62 and 74 × 46), the centre's into 156 × 98 pt (← 124 × 78). Icons and texts grew too.
+    - The sizes are the largest at which the chosen picture, its icon and its number touch no neighbour, not the centre
+      and not the ring's edge, for every number of windows. On the smaller wheel the centre cut the number of the third of
+      six windows by 4 pt. A test holds this.
+    - The wheel is drawn faster than before, although it is bigger. The first frame with 6 windows takes 5.4 ms (← 10), with
+      12 windows 6.4 ms (← 13), on a busy Mac. Blurring a shadow for every icon at every opening took all that time (the
+      review of decision 66 found it); one shadow is blurred once now, and the pixels differ by 10 of 255 at most.
+    - The centre keeps S6's card on purpose, not the mockup's: round corners of 8 pt, .95 opaque, the app's icon in its
+      corner.
 
 ## Slices (one PR each, in order; briefs in `.claude/plans/roundel/`)
 - S1 core-wheel: slice geometry + paging + the test harness — gate `bash config/roundel/test.sh`

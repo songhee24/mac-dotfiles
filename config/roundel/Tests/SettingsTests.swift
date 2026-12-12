@@ -1,7 +1,7 @@
 import Testing
 
-// Pins the wheel's numbers to the look spec (prototype/roundel-prototype.html, variant A2):
-// `PER_PAGE = 12`, `DEAD = 46`, and in wheelA2() `S = 500`, `r1 = 112`, `r2 = 236`.
+// Pins the wheel's numbers to the look specs: `PER_PAGE = 12` and `DEAD = 46` in prototype/roundel-prototype.html
+// (variant A2), the wheel's size in look 4 of prototype/slice-pictures.html: `size: 620, r1: 126, r2: 300`.
 // A change to one of them is a look change and belongs in the plan's decision log.
 
 @Suite struct SettingsMatchTheLookSpec {
@@ -13,10 +13,11 @@ import Testing
         #expect(Settings.deadZone == 46)
     }
 
-    @Test func theRingRunsFromRadius112To236InsideA500PointSquare() {
-        #expect(Settings.innerRadius == 112)
-        #expect(Settings.outerRadius == 236)
-        #expect(Settings.wheelSize == 500)
+    @Test func theRingRunsFromRadius126To300InsideA620PointSquare() {
+        // Decision 69 (← 112 to 236 in a 500-point square).
+        #expect(Settings.innerRadius == 126)
+        #expect(Settings.outerRadius == 300)
+        #expect(Settings.wheelSize == 620)
     }
 
     @Test func theCentreShowsAtMostThirtyCharactersOfATitle() {

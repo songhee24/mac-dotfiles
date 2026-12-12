@@ -128,7 +128,7 @@ private func isClose(_ a: CGPoint, _ b: CGPoint) -> Bool {
         for sliceCount in [1, 2, 4, 12] {
             for index in 0..<sliceCount {
                 let angles = try #require(WheelGeometry.sliceAngles(index: index, sliceCount: sliceCount))
-                let iconPoint = WheelGeometry.point(atDegrees: angles.centre, radius: 174, centre: centre)
+                let iconPoint = WheelGeometry.point(atDegrees: angles.centre, radius: 213, centre: centre)
 
                 let picked = WheelGeometry.sliceIndex(
                     at: iconPoint, centre: centre, sliceCount: sliceCount, deadZone: 46
@@ -164,7 +164,7 @@ private func isClose(_ a: CGPoint, _ b: CGPoint) -> Bool {
 /// The window pictures on the ring (decision 66).
 @Suite struct PicturesOnTheRing {
     @Test func theChosenPictureIsLargerAndNeverTouchesItsNeighbours() throws {
-        // Worked from the ring alone: each box around its slice's point in the middle of the ring (radius 174). The chosen
+        // Worked from the ring alone: each box around its slice's point in the middle of the ring (radius 213). The chosen
         // one is between two resting ones, whatever the number of slices on the page.
         for sliceCount in 2...Settings.slicesPerPage {
             let chosen = Settings.slicePictureBox(sliceCount: sliceCount, isChosen: true)
@@ -175,12 +175,33 @@ private func isClose(_ a: CGPoint, _ b: CGPoint) -> Bool {
                 let neighbour = (index + 1) % sliceCount
                 let boxes = try [(index, chosen), (neighbour, resting)].map { place, size in
                     let angles = try #require(WheelGeometry.sliceAngles(index: place, sliceCount: sliceCount))
-                    let middle = WheelGeometry.point(atDegrees: angles.centre, radius: 174, centre: centre)
+                    let middle = WheelGeometry.point(atDegrees: angles.centre, radius: 213, centre: centre)
                     return CGRect(
                         x: middle.x - size.width / 2, y: middle.y - size.height / 2, width: size.width, height: size.height
                     )
                 }
                 #expect(!boxes[0].intersects(boxes[1]), "slices \(index) and \(neighbour) of \(sliceCount)")
+            }
+        }
+    }
+
+    @Test func theChosenPictureAndItsNumberStayBetweenTheCentreAndTheRingsEdge() throws {
+        // As SliceCard draws them: the card 6 pt above its slice's point, its number in a dot of radius 8 whose centre is
+        // 3 pt in from the card's top left corner. The centre's disc has the radius 122, the ring's edge 300. Before
+        // decision 69 the disc cut the number of the third of six slices.
+        for sliceCount in 2...Settings.slicesPerPage {
+            let size = Settings.slicePictureBox(sliceCount: sliceCount, isChosen: true)
+            for index in 0..<sliceCount {
+                let angles = try #require(WheelGeometry.sliceAngles(index: index, sliceCount: sliceCount))
+                let point = WheelGeometry.point(atDegrees: angles.centre, radius: 213, centre: centre)
+                let (left, right) = (point.x - size.width / 2, point.x + size.width / 2)
+                let (bottom, top) = (point.y + 6 - size.height / 2, point.y + 6 + size.height / 2)
+
+                let nearest = hypot(max(left, -right, 0), max(bottom, -top, 0))
+                let farthest = hypot(max(abs(left), abs(right)), max(abs(bottom), abs(top)))
+                let numberNearest = hypot(left + 3, top - 3) - 8
+                #expect(nearest > 122 && numberNearest > 122, "slice \(index) of \(sliceCount): over the centre")
+                #expect(farthest < 300, "slice \(index) of \(sliceCount): past the ring")
             }
         }
     }

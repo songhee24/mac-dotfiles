@@ -63,11 +63,14 @@ let wheel = OpenWheel(windows: windows, chosenIndex: chosen, restingMouse: nil)
 
 // MARK: - 3. Their pictures
 
-/// A made-up still of a `width` × `height` pixel window, in the size and pixel layout WindowPreviews takes one at: the
-/// centre slot's 124 × 78 points fitted to the window's shape, ×2, in ScreenCaptureKit's BGRA. A window with its title
-/// bar and three buttons, a sidebar and some lines of text, over a soft gradient (S6, 2026-12-12); `page` and `pageEnd`
-/// are the gradient's colours (decision 66: a colour and a shape per window, so the slices tell apart).
-func sampleStill(width: Int, height: Int, page: UInt32, pageEnd: UInt32) -> CGImage? {
+/// A made-up still of a window, in the size and pixel layout WindowPreviews takes one at: the window's shape fitted into
+/// the centre's slot, ×2, in ScreenCaptureKit's BGRA. A window with its title bar and three buttons, a sidebar and some
+/// lines of text, over a soft gradient (S6, 2026-12-12); `page` and `pageEnd` are the gradient's colours (decision 66: a
+/// colour and a shape per window, so the slices tell apart).
+@MainActor
+func sampleStill(of window: CGSize, page: UInt32, pageEnd: UInt32) -> CGImage? {
+    let points = WheelGeometry.fitted(window, into: CentreView.pictureSlotSize)
+    let (width, height) = (Int((points.width * 2).rounded()), Int((points.height * 2).rounded()))
     guard let sRGB = CGColorSpace(name: CGColorSpace.sRGB),
           let context = CGContext(
               data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: sRGB,
@@ -103,7 +106,7 @@ func sampleStill(width: Int, height: Int, page: UInt32, pageEnd: UInt32) -> CGIm
 }
 
 /// A full-screen window, a wide and low one, a tall one, then again, in six colours.
-let shapes = [(248, 155), (248, 120), (120, 156)]
+let shapes = [CGSize(width: 1710, height: 1073), CGSize(width: 1240, height: 600), CGSize(width: 600, height: 780)]
 let pages: [(UInt32, UInt32)] = [
     (0x1E2430, 0x0F141D), (0xF7F8FB, 0xDCE6F5), (0xD4EBC6, 0xA9D3A0), (0xFFFFFF, 0xF4EBD3), (0xE9F1FF, 0x9CC3FF),
     (0xFFF6D6, 0xFFE08A),
@@ -112,9 +115,7 @@ let pages: [(UInt32, UInt32)] = [
 let opened = WindowPictures<CGImage>().opened(on: windows, screenRecordingIsGranted: arguments[4] == "picture")
 let pictures = opened.take.dropLast().enumerated().reduce(opened.state) { pictures, next in
     let (shape, page) = (shapes[next.offset % shapes.count], pages[next.offset % pages.count])
-    return pictures.answered(
-        next.element, with: sampleStill(width: shape.0, height: shape.1, page: page.0, pageEnd: page.1)
-    )
+    return pictures.answered(next.element, with: sampleStill(of: shape, page: page.0, pageEnd: page.1))
 }
 
 // MARK: - 4. The screen under it
@@ -136,8 +137,9 @@ final class PrototypeBackground: NSView {
     }
 }
 
-// 640 pt square, as the prototype's render: the 500 pt wheel with some screen around it.
-let screen = PrototypeBackground(frame: NSRect(x: 0, y: 0, width: 640, height: 640))
+// The wheel with 70 pt of screen around it.
+let screenSide = Settings.wheelSize + 140
+let screen = PrototypeBackground(frame: NSRect(x: 0, y: 0, width: screenSide, height: screenSide))
 let wheelView = WheelView(iconOfApp: { iconsByPid[$0] })
 let overlay = WheelOverlay(wheelView: wheelView)
 overlay.frame = screen.bounds
