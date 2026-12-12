@@ -138,3 +138,25 @@ private func isClose(_ a: CGPoint, _ b: CGPoint) -> Bool {
         }
     }
 }
+
+/// The centre's picture keeps its window's shape inside the slot (S6, 2026-12-12): the still is taken at that size, and
+/// the card is drawn at it.
+@Suite struct APictureInTheCentreSlot {
+    private let slot = CGSize(width: 124, height: 78)
+
+    @Test func aWideWindowFillsTheSlotsWidth() {
+        #expect(WheelGeometry.fitted(CGSize(width: 1600, height: 800), into: slot) == CGSize(width: 124, height: 62))
+    }
+
+    @Test func aTallWindowFillsTheSlotsHeight() {
+        #expect(WheelGeometry.fitted(CGSize(width: 400, height: 800), into: slot) == CGSize(width: 39, height: 78))
+    }
+
+    @Test func aWindowShapedLikeTheSlotFillsIt() {
+        #expect(WheelGeometry.fitted(CGSize(width: 1240, height: 780), into: slot) == slot)
+    }
+
+    @Test func aWindowWithNoSizeFitsAsNothing() {
+        #expect(WheelGeometry.fitted(CGSize(width: 0, height: 600), into: slot) == .zero)
+    }
+}

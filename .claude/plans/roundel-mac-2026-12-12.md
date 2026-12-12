@@ -119,7 +119,8 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     `com.apple.accessibility.api` (1 s later, coalesced) and on a click. Every ⌥Tab checks Accessibility first,
     before the drop: when it is gone, an open wheel closes (Esc). No polling. UNCONFIRMED on macOS 27: that
     notification and the Accessibility pane URL. (← S3: the item showed while either permission was missing, and its
-    click asked for Screen Recording with `CGRequestScreenCaptureAccess`.)
+    click asked for Screen Recording with `CGRequestScreenCaptureAccess`.) S6 settled the open point (2026-12-12):
+    decision 43.
 30. (S3, 2026-12-12) Measured on macOS 27.0.1: `RegisterEventHotKey` for ⌥Tab returns noErr (macOS 15 refused
     ⌥-only hotkeys); `codesign -s "Roundel Local Signing"` runs with no keychain prompt; `codesign -dv` prints no
     `Authority=` line (`-dvv` does). build.sh puts the signer into the source hash and says "unchanged" only when the
@@ -272,6 +273,66 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
       test build does.
     - The Switcher class is 139 of the about 150 lines a type may have, so S7 puts the window actions in a new type
       (the S7 brief says how).
+42. (S6, 2026-12-12) The centre's picture as built:
+    - Core `PreviewRequests` (pure values) decides which still to take and what the centre shows meanwhile. App
+      `WindowPreview` takes the stills with ScreenCaptureKit, and `CentreView` draws the slot. `WheelPanel` tells the
+      preview when a wheel opens, what its centre shows (on show and on every redraw) and when it closes. The
+      Switcher is unchanged: 139 lines.
+    - The rules, in order. No Screen Recording when the wheel opened, a minimized window or an app without windows:
+      the app's icon at once, and no ScreenCaptureKit call. A still of the window already came back in this wheel: it
+      shows at once. Else one still is taken, one at a time: a pick made while one is out waits, and when it comes
+      back only the window chosen by then is taken. That is the debounce, with no timer. Meanwhile the last picture
+      stays (the no-flicker rule); with none yet, the icon. A test pins two fast picks: the old picture stays between
+      the answers and the last answer wins.
+    - Request ids count stills, not picks (← the brief: "a request id per pick"): a pick served by the icon rule or
+      by a kept still takes no still, so it needs no id. The ids go on from wheel to wheel, so an answer from an
+      earlier wheel never passes for one of this wheel's.
+    - An answer for a slice no longer chosen is not shown, but it is kept for the open wheel (← the brief: "answers
+      for a slice no longer chosen dropped"). When the pick comes back to that window, its still shows at once and
+      none is taken again. Every still is let go when the wheel closes.
+    - A blank still (every pixel one colour, Core `StillCheck`) or a failed one shows the icon. It is kept, so that
+      window is not taken again in the same wheel.
+    - ScreenCaptureKit, from the main actor:
+      - Once per wheel, on its first still: `SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly:
+        false)`. It gives the windows of every desktop, as decision 5 lists them.
+      - Per still: `SCContentFilter(desktopIndependentWindow:)` and an `SCStreamConfiguration`. The configuration
+        holds the window's shape fitted into the 124 × 78 slot at 2 pixels per point (`WheelGeometry.fitted`), with
+        `scalesToFit`, `showsCursor = false` and `ignoreShadowsSingleWindow`.
+      - The still itself: `SCScreenshotManager.captureImage(contentFilter:configuration:)` (macOS 14). Its
+        configuration has every option used here, and it hands back a `CGImage`. The macOS 26
+        `captureScreenshot(contentFilter:configuration:)` was not needed.
+    - Swift 6: `WindowPreview` and its per-wheel `WindowStills` run on the main actor, and ScreenCaptureKit's async
+      calls resume there. The compiler's data-race checks run when SIL is made (`-emit-sil` or a build), not under
+      `-typecheck`. The app compiles with no errors and no warnings.
+    - The log lines, never with a title, never with a picture:
+      - `preview: window <id>, a still in X ms`
+      - `preview: window <id>, no picture (<why>) in X ms`
+      - `preview: ScreenCaptureKit listed N windows in X ms`, once per wheel
+      Stills are never written to disk.
+43. (S6, 2026-12-12) Permissions; this settles decision 29's open point.
+    - The menu-bar item shows while Accessibility or Screen Recording is missing. Its image description and tooltip
+      name what is missing ("Roundel needs Screen Recording").
+    - A click checks both again and opens the pane of the first one missing, Accessibility first.
+    - Screen Recording is only checked with `CGPreflightScreenCaptureAccess`: at launch, on the Accessibility
+      notification, on a click, and when a wheel opens. It is never asked for: nothing calls
+      `CGRequestScreenCaptureAccess`.
+    - The launch line says that without it the centre shows the app's icon.
+    - UNCONFIRMED on macOS 27:
+      - the pane URL `x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture`;
+      - whether Roundel is in that list without having asked (if not: "+" and `~/Applications/Roundel.app`);
+      - whether a grant works without restarting Roundel (macOS used to ask to quit and reopen the app).
+44. (S6, 2026-12-12) Look choices, UNCONFIRMED until his live look check (render `native-wheel-s6.png`):
+    - The card: the still keeps its window's shape. It is fitted into the prototype's 124 × 78 slot and centred, at
+      .95 opacity, with corners 8 (less for a very narrow card).
+    - The app's icon is 26 pt at .85, 8 pt in from the slot's bottom right corner. It stays at the slot's corner, so
+      it does not move while Tab cycles; for a tall window it stands beside the card.
+    - Without a picture, the centre shows decision 40's 64 pt icon.
+    - A picture kept until the chosen window's still comes back is not dimmed. A still should come back within
+      frames, and dimming it on every Tab would blink. Meanwhile the name and title already show the new window. If
+      the wait shows, dim the kept picture in `CentreView.drawCard`.
+    - The renderer draws a made-up still and never one from the screen: `render-wheel.sh <out.png> 1 12 picture`.
+      Since WheelPanel now holds the preview, the renderer also compiles WindowPreview, Permissions and Log. It never
+      makes a WheelPanel, so nothing there calls ScreenCaptureKit or checks a permission.
 
 ## Slices (one PR each, in order; briefs in `.claude/plans/roundel/`)
 - S1 core-wheel: slice geometry + paging + the test harness — gate `bash config/roundel/test.sh`
@@ -364,6 +425,27 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     MB, give the overlay a layer background colour instead.
   - (S5 review) Two screens: the pointer on the other screen picks nothing, and its clicks reach the apps there.
 - S6 preview: the centre's window picture — gate + live check with and without Screen Recording
+  (2026-12-12: built, live gate open; the live-check commit ticks this line. Built on `feat/roundel-s6-preview` with
+  decisions 42–44. The away-mode gate (decision 37) ran twice:
+  - 175 tests in 33 suites pass, and the renderer typechecks;
+  - 9 of the 11 bundle checks pass, and only the two identity checks fail.
+  Roundel.app was built ad-hoc and never started; nothing ran ScreenCaptureKit. The render `native-wheel-s6.png` (his
+  12 sample windows, the second chosen, a made-up still in the centre) stays outside the repo.) The live gate:
+  - With Screen Recording: the chosen window's real picture shows in the centre, with
+    `preview: window <id>, a still in X ms` lines.
+  - Without it: the app's icon, and the menu-bar item naming Screen Recording. Its click opens the Screen Recording
+    pane, with Roundel in the list or added with "+" (decision 43).
+  - Cycling fast twice keeps the old picture between the answers, and the last one wins, with no flicker. The name
+    and title change first (decision 44).
+  - (coordinator) macOS's screen-recording indicator, or a periodic "continue to allow" prompt, is written down.
+    macOS 15 and later show one for screen capture apps; UNCONFIRMED on 27.
+  - (coordinator) A window on Desktop 2, a minimized one and a hidden app's window each show a picture or the icon,
+    written down. The `no picture (…)` lines say why: `blank`, `not in ScreenCaptureKit's list` or
+    `ScreenCaptureKit: <domain> <code>`.
+  - (coordinator) The log has the time per still and the window list's time (`preview: … in X ms`).
+    `show: drawn in X ms`, which now includes the permission check, stays as before.
+  - After granting Screen Recording: the picture shows at once, or only after Roundel restarts (decision 43).
+  - `ps -o %cpu=` shows 0.0 after 60 s idle, after closing the wheel.
 - S7 actions: W M Q H F + apps without windows — gate + live check on throwaway windows
 - S8 packaging: install.sh, restore.sh, README, LaunchAgent — gate + install twice + idle CPU
 

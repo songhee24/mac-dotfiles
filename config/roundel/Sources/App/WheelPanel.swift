@@ -5,6 +5,10 @@ import AppKit
 /// becomes the key window, so the front app keeps its key window, and the wheel's keys come from the key tap. The
 /// mouse reaches it all the same: its moves and a click become the switcher's events (decision 9).
 ///
+/// S6 (2026-12-12): the wheel's centre shows a still of the chosen window. The panel tells WindowPreview when a wheel
+/// opens, what its centre shows and when it closes, and hands each picture it gets back to the centre; the Switcher
+/// knows nothing of it.
+///
 /// The file reads in the order of one wheel: made once, hidden · shown on the mouse's screen · redrawn · hidden ·
 /// the mouse (WheelOverlay).
 @MainActor
@@ -13,6 +17,7 @@ final class WheelPanel {
     var onMouse: @MainActor (SwitcherEvent) -> Void = { _ in }
 
     private let wheelView = WheelView(iconOfApp: { NSRunningApplication(processIdentifier: $0)?.icon })
+    private let preview = WindowPreview()
     private let overlay: WheelOverlay
     private let panel: NeverKeyPanel
 
@@ -35,6 +40,7 @@ final class WheelPanel {
         panel.isReleasedWhenClosed = false
         panel.contentView = overlay
         overlay.onMouse = { [weak self] event in self?.onMouse(event) }
+        preview.onSlot = { [wheelView] slot in wheelView.showCentrePicture(slot) }
     }
 
     // MARK: - Shown, redrawn, hidden
@@ -42,7 +48,11 @@ final class WheelPanel {
     /// A wheel opens: it is drawn first, then the panel covers the screen that holds the mouse.
     func show(_ picture: WheelPicture) {
         wheelView.forgetIcons()
+        // The centre starts with the app's icon; the chosen window's still is taken after this step, so the keyboard
+        // the key tap holds never waits for it.
+        preview.wheelOpened()
         wheelView.show(picture)
+        preview.show(picture.centre)
         if let screen = Self.screenHoldingTheMouse() { panel.setFrame(screen.frame, display: false) }
         // Drawn and handed to the window server before the panel is ordered in, so its first frame on screen is this
         // wheel, never the last one (UNCONFIRMED until the live check; 2026-12-12).
@@ -51,13 +61,15 @@ final class WheelPanel {
         panel.orderFrontRegardless()
     }
 
-    /// The open wheel changed: the views redraw in place (WheelView).
+    /// The open wheel changed: the views redraw in place (WheelView), and the centre's picture follows the pick.
     func redraw(_ picture: WheelPicture) {
         wheelView.show(picture)
+        preview.show(picture.centre)
     }
 
     func hide() {
         panel.orderOut(nil)
+        preview.wheelClosed()
     }
 
     /// The screen under the pointer; the main screen when no screen's frame holds it (on an edge between two).

@@ -15,21 +15,34 @@ enum Permission {
         case .screenRecording: CGPreflightScreenCaptureAccess()
         }
     }
+
+    /// Its name in System Settings (S6, 2026-12-12: the menu-bar item names what is missing).
+    var name: String {
+        switch self {
+        case .accessibility: "Accessibility"
+        case .screenRecording: "Screen Recording"
+        }
+    }
 }
 
-/// Watches Accessibility without polling, and shows a menu-bar item only while it is missing (decision 12).
+/// Watches the two permissions without polling, and shows a menu-bar item only while one is missing (decision 12).
 ///
 /// It checks at launch, when macOS says the Accessibility list changed, and when the item is clicked; a click opens
-/// the Accessibility pane.
+/// the pane of the first one missing, Accessibility first (without it there is no wheel at all).
 ///
-/// 2026-12-12 (S3 review L4): until S6 the item counts Accessibility only. The wheel works without Screen Recording
-/// (decision 10: the centre shows the app icon instead), so a declined Screen Recording must not keep an item in the
-/// menu bar for good; S6 decides what it does. Until then its state is only logged at launch.
-/// ← The item showed while either was missing, and its click asked for Screen Recording:
+/// 2026-12-12 (S6, as its brief asks): the item shows while Screen Recording is missing too, and names what is missing;
+/// the wheel works without it (decision 10: the centre shows the app's icon). Screen Recording is only ever checked
+/// (CGPreflightScreenCaptureAccess), never asked for. No notification tells of a change to it, and macOS asks to quit
+/// and reopen an app after granting it (UNCONFIRMED on macOS 27), so launch and a click are its checks, besides the
+/// Accessibility list's. ← S3 review L4: the item counted Accessibility only and Screen Recording was only logged at
+/// launch, so that a declined Screen Recording would not keep an item in the menu bar for good:
+/// `git show 790da7b:config/roundel/Sources/App/Permissions.swift`.
+/// ← (S3) The item showed while either was missing, and its click asked for Screen Recording:
 /// `git show 6283eff:config/roundel/Sources/App/Permissions.swift`.
 @MainActor
 final class Permissions: NSObject {
     private var accessibilityIsGranted = false
+    private var screenRecordingIsGranted = false
     private var statusItem: NSStatusItem?
     private var accessibilityListObserver: NSObjectProtocol?
 
@@ -41,6 +54,10 @@ final class Permissions: NSObject {
     // UNCONFIRMED on macOS 27, where this pane is titled "Device Control and Data Access"; the live check opens it.
     private static let accessibilityPane =
         URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!
+    // UNCONFIRMED on macOS 27, as the pane above (S6, 2026-12-12); the live check opens it. Roundel never asks for
+    // Screen Recording, so it may not be in the pane's list yet: then "+" adds ~/Applications/Roundel.app.
+    private static let screenRecordingPane =
+        URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!
 
     func start() {
         // Asked once per launch: macOS's own dialog puts Roundel in the list and offers to open the pane. Never asked
@@ -52,11 +69,14 @@ final class Permissions: NSObject {
             // is (checked 2026-12-12).
             _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
         }
+        screenRecordingIsGranted = Permission.screenRecording.isGranted
         // 2026-12-12 (S4): this line is also the one-time note that, without Screen Recording, a window on another
-        // desktop is listed under its app's name (macOS gives no window names then; WindowRules).
+        // desktop is listed under its app's name (macOS gives no window names then; WindowRules). S6: and that the
+        // centre shows the app's icon instead of the window's picture.
         log("permissions: Accessibility \(accessibilityIsGranted ? "granted" : "missing"), Screen Recording "
-            + (Permission.screenRecording.isGranted ? "granted"
-                : "not granted (the wheel works without it; windows on another desktop show their app's name)"))
+            + (screenRecordingIsGranted ? "granted"
+                : "not granted (the wheel works without it: the centre shows the app's icon, and windows on another "
+                + "desktop show their app's name)"))
 
         accessibilityListObserver = DistributedNotificationCenter.default().addObserver(
             forName: Self.accessibilityListChanged, object: nil, queue: .main
@@ -77,31 +97,46 @@ final class Permissions: NSObject {
     }
 
     private func check() {
-        let grantedNow = Permission.accessibility.isGranted
-        guard grantedNow != accessibilityIsGranted else { return }
+        let accessibilityNow = Permission.accessibility.isGranted
+        let screenRecordingNow = Permission.screenRecording.isGranted
+        guard accessibilityNow != accessibilityIsGranted || screenRecordingNow != screenRecordingIsGranted else {
+            return
+        }
 
-        accessibilityIsGranted = grantedNow
-        log("permissions: Accessibility \(grantedNow ? "granted" : "taken away")")
+        if accessibilityNow != accessibilityIsGranted {
+            log("permissions: Accessibility \(accessibilityNow ? "granted" : "taken away")")
+        }
+        if screenRecordingNow != screenRecordingIsGranted {
+            log("permissions: Screen Recording \(screenRecordingNow ? "granted" : "taken away")")
+        }
+        (accessibilityIsGranted, screenRecordingIsGranted) = (accessibilityNow, screenRecordingNow)
         showStatusItemWhileMissing()
+    }
+
+    /// The permissions missing now, Accessibility first.
+    private var missing: [Permission] {
+        (accessibilityIsGranted ? [] : [.accessibility]) + (screenRecordingIsGranted ? [] : [.screenRecording])
     }
 
     // MARK: - The menu-bar item
 
     private func showStatusItemWhileMissing() {
-        guard !accessibilityIsGranted else {
+        let missing = missing
+        guard !missing.isEmpty else {
             if let statusItem { NSStatusBar.system.removeStatusItem(statusItem) }
             statusItem = nil
             return
         }
-        statusItem = statusItem ?? makeStatusItem()
+        let item = statusItem ?? makeStatusItem()
+        // Named on every check: what is missing may change while the item stays.
+        let needs = "Roundel needs " + missing.map(\.name).joined(separator: " and ")
+        item.button?.image = NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: needs)
+        item.button?.toolTip = needs + ". Click to open System Settings."
+        statusItem = item
     }
 
     private func makeStatusItem() -> NSStatusItem {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(
-            systemSymbolName: "exclamationmark.triangle", accessibilityDescription: "Roundel needs Accessibility"
-        )
-        item.button?.toolTip = "Roundel needs Accessibility. Click to open System Settings."
         item.button?.target = self
         item.button?.action = #selector(statusItemClicked)
         return item
@@ -109,9 +144,9 @@ final class Permissions: NSObject {
 
     @objc private func statusItemClicked() {
         check()
-        guard !accessibilityIsGranted else { return }
+        guard let first = missing.first else { return }
 
-        log("permissions: opening the Accessibility pane")
-        NSWorkspace.shared.open(Self.accessibilityPane)
+        log("permissions: opening the \(first.name) pane")
+        NSWorkspace.shared.open(first == .accessibility ? Self.accessibilityPane : Self.screenRecordingPane)
     }
 }
