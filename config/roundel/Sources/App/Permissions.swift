@@ -16,11 +16,13 @@ enum Permission {
         }
     }
 
-    /// Its name in System Settings (S6, 2026-12-12: the menu-bar item names what is missing).
+    /// Its pane's name in System Settings (S6, 2026-12-12: the menu-bar item names what is missing). 2026-12-12 (S6
+    /// review): Screen Recording's pane is "Screen & System Audio Recording" since macOS 15 (UNCONFIRMED on 27; ← it
+    /// said "Screen Recording").
     var name: String {
         switch self {
         case .accessibility: "Accessibility"
-        case .screenRecording: "Screen Recording"
+        case .screenRecording: "Screen & System Audio Recording"
         }
     }
 }
@@ -34,8 +36,9 @@ enum Permission {
 /// the wheel works without it (decision 10: the centre shows the app's icon). Screen Recording is only ever checked
 /// (CGPreflightScreenCaptureAccess), never asked for. No notification tells of a change to it, and macOS asks to quit
 /// and reopen an app after granting it (UNCONFIRMED on macOS 27), so launch and a click are its checks, besides the
-/// Accessibility list's. ← S3 review L4: the item counted Accessibility only and Screen Recording was only logged at
-/// launch, so that a declined Screen Recording would not keep an item in the menu bar for good:
+/// Accessibility list's and, since the S6 review (LOW-1), each wheel's own as it opens.
+/// ← S3 review L4: the item counted Accessibility only and Screen Recording was only logged at launch, so that a
+/// declined Screen Recording would not keep an item in the menu bar for good:
 /// `git show 790da7b:config/roundel/Sources/App/Permissions.swift`.
 /// ← (S3) The item showed while either was missing, and its click asked for Screen Recording:
 /// `git show 6283eff:config/roundel/Sources/App/Permissions.swift`.
@@ -97,8 +100,17 @@ final class Permissions: NSObject {
     }
 
     private func check() {
-        let accessibilityNow = Permission.accessibility.isGranted
-        let screenRecordingNow = Permission.screenRecording.isGranted
+        update(accessibility: Permission.accessibility.isGranted, screenRecording: Permission.screenRecording.isGranted)
+    }
+
+    /// Screen Recording as a wheel found it on opening (S6 review LOW-1, 2026-12-12; WindowPreview): its own check,
+    /// so a grant (with "Later", Roundel not restarted) takes the item away at the next ⌥Tab, and a revoke brings it
+    /// back. ← Only launch, the Accessibility list's changes and a click checked it, so the item stayed after a grant.
+    func screenRecordingChecked(isGranted: Bool) {
+        update(accessibility: accessibilityIsGranted, screenRecording: isGranted)
+    }
+
+    private func update(accessibility accessibilityNow: Bool, screenRecording screenRecordingNow: Bool) {
         guard accessibilityNow != accessibilityIsGranted || screenRecordingNow != screenRecordingIsGranted else {
             return
         }

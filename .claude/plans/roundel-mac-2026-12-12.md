@@ -290,8 +290,9 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     - An answer for a slice no longer chosen is not shown, but it is kept for the open wheel (← the brief: "answers
       for a slice no longer chosen dropped"). When the pick comes back to that window, its still shows at once and
       none is taken again. Every still is let go when the wheel closes.
-    - A blank still (every pixel one colour, Core `StillCheck`) or a failed one shows the icon. It is kept, so that
-      window is not taken again in the same wheel.
+    - A blank still (every pixel one colour, its alpha left out since decision 45; Core `StillCheck`), a failed one,
+      or one with no answer within 1 s (decision 45) shows the icon. It is kept, so that window is not taken again in
+      the same wheel.
     - ScreenCaptureKit, from the main actor:
       - Once per wheel, on its first still: `SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly:
         false)`. It gives the windows of every desktop, as decision 5 lists them.
@@ -308,6 +309,8 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
       - `preview: window <id>, a still in X ms`
       - `preview: window <id>, no picture (<why>) in X ms`
       - `preview: ScreenCaptureKit listed N windows in X ms`, once per wheel
+      - `preview: window <id>, no answer within 1.0 seconds` (decision 45); a still that comes back after that, or
+        after the wheel closed, has `, too late` at the end of its line
       Stills are never written to disk.
     - UNCONFIRMED until the live gate (nothing here ran ScreenCaptureKit):
       - whether it gives a picture of a window on Desktop 2 or of a hidden app (if not: `blank` or an error, and the
@@ -317,11 +320,12 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
       - what the permission check at open adds to `show: drawn in X ms`.
 43. (S6, 2026-12-12) Permissions; this settles decision 29's open point.
     - The menu-bar item shows while Accessibility or Screen Recording is missing. Its image description and tooltip
-      name what is missing ("Roundel needs Screen Recording").
+      name what is missing: "Roundel needs Screen & System Audio Recording", the pane's name since macOS 15
+      (decision 45; ← "Roundel needs Screen Recording").
     - A click checks both again and opens the pane of the first one missing, Accessibility first.
     - Screen Recording is only checked with `CGPreflightScreenCaptureAccess`: at launch, on the Accessibility
-      notification, on a click, and when a wheel opens. It is never asked for: nothing calls
-      `CGRequestScreenCaptureAccess`.
+      notification, on a click, and when a wheel opens. Since decision 45 the wheel's check reaches the item too. It
+      is never asked for: nothing calls `CGRequestScreenCaptureAccess`.
     - The launch line says that without it the centre shows the app's icon.
     - UNCONFIRMED on macOS 27:
       - the pane URL `x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture`;
@@ -339,6 +343,42 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     - The renderer draws a made-up still and never one from the screen: `render-wheel.sh <out.png> 1 12 picture`.
       Since WheelPanel now holds the preview, the renderer also compiles WindowPreview, Permissions and Log. It never
       makes a WheelPanel, so nothing there calls ScreenCaptureKit or checks a permission.
+45. (S6 review, 2026-12-12) The review round (a separate Opus review: merge-ready, 0 HIGH):
+    - MEDIUM-1, a still that never comes back:
+      - The problem: it kept Core's one-still queue waiting for the rest of the wheel. Later picks took nothing, and
+        the card showed an old window under the new name.
+      - The fix: a second Task in `WindowPreview` answers each still with no picture after `stillDeadline` (1 s,
+        UNCONFIRMED until the live `preview:` times). Core, unchanged, takes whichever answer comes first and ignores
+        the other.
+      - The log says `no answer within 1.0 seconds` only when the deadline is the answer that counted.
+      - Test: `aStillAnsweredAfterItsDeadlineIsIgnored`. A mutant without Core's `request == out` check fails it.
+      - A capture macOS never answers still holds its wheel's window list until it does.
+    - LOW-1, the wheel's check now reaches the menu-bar item:
+      - The path: `WindowPreview` → `WheelPanel.onScreenRecordingChecked` → main.swift →
+        `Permissions.screenRecordingChecked(isGranted:)`.
+      - That call updates Screen Recording alone: no second preflight, no Accessibility check.
+      - A grant with "Later" takes the item away at the next ⌥Tab, and a revoke brings it back.
+      - The Switcher is untouched.
+    - StillCheck, a black window shape:
+      - A window ScreenCaptureKit cannot see may come back as its shape in black, with clear round corners
+        (UNCONFIRMED).
+      - The pixels are now compared by colour with the alpha left out, so clear and black count as one colour.
+      - ← The review asked to compare opaque pixels only. That would read a window with a see-through background (a
+        terminal at .82) by its text alone, so an empty shell with one colour of text would show the icon.
+      - Tests: `aBlackWindowShapeWithClearCornersIsBlank` and `aTranslucentWindowWithOneColourOfTextIsNotBlank`. A
+        mutant with the opaque-only rule fails the second.
+      - A shape in another single colour, with clear corners, still counts as a picture.
+    - Wording: the item names Screen Recording's pane as macOS 15 does, "Screen & System Audio Recording"
+      (UNCONFIRMED on 27).
+    - The nit is left: one `milliseconds(since:)` in Log.swift for WindowPreview and the Switcher.
+      - The Switcher's helper gives a `Double`, which it also compares with the 100 ms list budget.
+      - Sharing one helper would change three Switcher lines and remove its helper, not swap one call, so both
+        helpers stay.
+    - S7's brief gains a line: reset ScreenCaptureKit's window list when S7's refresh after W/M/Q/H brings a window
+      the list lacks.
+    - LOW-2 waits for his OK, because it is a file split: move `WheelOverlay` out of `WheelPanel.swift` into its own
+      file. The renderer would then stop compiling WindowPreview, Permissions and Log, and stop linking
+      ScreenCaptureKit.
 
 ## Slices (one PR each, in order; briefs in `.claude/plans/roundel/`)
 - S1 core-wheel: slice geometry + paging + the test harness — gate `bash config/roundel/test.sh`
@@ -436,7 +476,17 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
   - 175 tests in 33 suites pass, and the renderer typechecks;
   - 9 of the 11 bundle checks pass, and only the two identity checks fail.
   Roundel.app was built ad-hoc and never started; nothing ran ScreenCaptureKit. The render `native-wheel-s6.png` (his
-  12 sample windows, the second chosen, a made-up still in the centre) stays outside the repo.) The live gate:
+  12 sample windows, the second chosen, a made-up still in the centre) stays outside the repo.
+  Review round, the same day (a separate Opus review: merge-ready, 0 HIGH), in decision 45:
+  - MEDIUM-1: the still deadline;
+  - LOW-1: the wheel's check reaches the menu-bar item;
+  - StillCheck compares colour without alpha;
+  - the pane's macOS 15 name;
+  - the nit left as it was;
+  - S7's brief line.
+  The away-mode gate ran twice again: 178 tests in 33 suites pass, the renderer typechecks, and 9 of the 11 bundle
+  checks pass, with only the two identity checks failing. ⏳ His OK: LOW-2, moving `WheelOverlay` into its own file
+  (a file split, decision 45).) The live gate:
   - With Screen Recording: the chosen window's real picture shows in the centre, with
     `preview: window <id>, a still in X ms` lines.
   - Without it: the app's icon, and the menu-bar item naming Screen Recording. Its click opens the Screen Recording
@@ -452,6 +502,19 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     `show: drawn in X ms`, which now includes the permission check, stays as before.
   - After granting Screen Recording: the picture shows at once, or only after Roundel restarts (decision 43).
   - `ps -o %cpu=` shows 0.0 after 60 s idle, after closing the wheel.
+  - (S6 review) Every ⌥Tab opens on the 64 pt icon, then the card replaces it. Does that pop read as flicker?
+  - (S6 review) While a still is out, the kept card shows window A's picture with the NEW app's corner icon: his look
+    check. If that is wrong: the icon of the window the picture belongs to, or decision 44's dim.
+  - (S6 review) The first still of each wheel waits for the whole ScreenCaptureKit list. Its time comes from
+    `listed N windows in X ms`, then the still's own line.
+  - (S6 review) Granting with "Later": the item goes at the next ⌥Tab (decision 45).
+  - (S6 review) The item's tooltip names "Screen & System Audio Recording". Check it is the pane's name on 27
+    (UNCONFIRMED).
+  - (S6 review) If he declines Screen Recording, the triangle stays for good (decision 43). Ask him whether to hide
+    it then.
+  - (S6 review) A Ghostty window, with its see-through background, shows its picture and not the icon (decision 45).
+  - (S6 review) Any `no answer within 1.0 seconds` line: note which window it was, and whether its still came later
+    (`, too late`).
 - S7 actions: W M Q H F + apps without windows — gate + live check on throwaway windows
 - S8 packaging: install.sh, restore.sh, README, LaunchAgent — gate + install twice + idle CPU
 

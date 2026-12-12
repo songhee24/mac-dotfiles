@@ -15,6 +15,9 @@ import AppKit
 final class WheelPanel {
     /// The mouse moved (with the wheel's centre) or clicked, as the switcher's event.
     var onMouse: @MainActor (SwitcherEvent) -> Void = { _ in }
+    /// Screen Recording as the wheel found it on opening (S6 review LOW-1, 2026-12-12); main.swift hands it to
+    /// Permissions.
+    var onScreenRecordingChecked: @MainActor (Bool) -> Void = { _ in }
 
     private let wheelView = WheelView(iconOfApp: { NSRunningApplication(processIdentifier: $0)?.icon })
     private let preview = WindowPreview()
@@ -41,6 +44,7 @@ final class WheelPanel {
         panel.contentView = overlay
         overlay.onMouse = { [weak self] event in self?.onMouse(event) }
         preview.onSlot = { [wheelView] slot in wheelView.showCentrePicture(slot) }
+        preview.onScreenRecordingChecked = { [weak self] isGranted in self?.onScreenRecordingChecked(isGranted) }
     }
 
     // MARK: - Shown, redrawn, hidden

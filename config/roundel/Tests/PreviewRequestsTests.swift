@@ -124,6 +124,24 @@ private func wheelShowing(_ windowID: CGWindowID) throws -> PreviewRequests<Stri
 
         #expect(reopened.picked(windowID: 10, isMinimized: false).take?.windowID == 10)
     }
+
+    @Test func aStillAnsweredAfterItsDeadlineIsIgnored() throws {
+        // S6 review MEDIUM-1 (2026-12-12): the app answers a still that has not come back in time with no picture
+        // (WindowPreview's deadline), so the wheel goes on. The real answer, if it comes, is the second for its
+        // request.
+        let picked = openedWheel().picked(windowID: 20, isMinimized: false)
+        let stillOf20 = try #require(picked.take)
+        let waiting = picked.state.picked(windowID: 30, isMinimized: false)
+        #expect(waiting.take == nil)
+
+        let deadline = waiting.state.answered(stillOf20, with: nil)
+        #expect(deadline.take?.windowID == 30)
+
+        let late = deadline.state.answered(stillOf20, with: "window 20")
+        #expect(late.state == deadline.state)
+        // The next wanted still was taken once: the late answer takes no second one.
+        #expect(late.take == nil)
+    }
 }
 
 @Suite struct TheOpenWheelKeepsItsStills {

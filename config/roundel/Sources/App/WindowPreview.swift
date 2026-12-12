@@ -15,8 +15,19 @@ import ScreenCaptureKit
 /// The file reads in the order of one open wheel: opened · a pick · its still taken · the answer · closed.
 @MainActor
 final class WindowPreview {
+    /// How long the centre waits for a still (S6 review MEDIUM-1, 2026-12-12). Core takes one still at a time, so one
+    /// that never came back would hold the queue for the rest of the wheel: every later pick would take nothing, and
+    /// the card would keep an old window's picture under the new name. At the deadline the still counts as failed
+    /// (the icon, and the window chosen by then is taken); its real answer, if it comes, is the second for its request,
+    /// which Core ignores. 1 s is UNCONFIRMED until the live `preview:` times. A capture macOS never answers still
+    /// holds its wheel's window list (WindowStills) until it does.
+    private static let stillDeadline = Duration.seconds(1)
+
     /// What the centre's picture slot shows now; WheelPanel hands it to the centre.
     var onSlot: @MainActor (PreviewSlot<CGImage>) -> Void = { _ in }
+    /// Screen Recording as each wheel found it on opening (S6 review LOW-1, 2026-12-12): Permissions' menu-bar item
+    /// follows it, as no notification tells of a grant or a revoke.
+    var onScreenRecordingChecked: @MainActor (Bool) -> Void = { _ in }
 
     private var requests = PreviewRequests<CGImage>()
     /// ScreenCaptureKit's side of the open wheel; nil while closed, and without Screen Recording.
@@ -28,6 +39,7 @@ final class WindowPreview {
         // CGPreflightScreenCaptureAccess, which asks for nothing. Without the permission no ScreenCaptureKit call is
         // made, as one could raise macOS's prompt; the centre shows the app's icon (decision 10).
         let screenRecordingIsGranted = Permission.screenRecording.isGranted
+        onScreenRecordingChecked(screenRecordingIsGranted)
         requests = requests.opened(screenRecordingIsGranted: screenRecordingIsGranted)
         stills = screenRecordingIsGranted ? WindowStills() : nil
         onSlot(requests.slot)
@@ -49,15 +61,28 @@ final class WindowPreview {
     // MARK: - Its still taken, the answer
 
     /// A Task, because ScreenCaptureKit is async and the wheel's calls are not. It runs on the main actor, after the
-    /// step that started it, so the keyboard the key tap holds never waits for a still. Its answer goes through Core,
-    /// which ignores it when the wheel has closed meanwhile.
+    /// step that started it, so the keyboard the key tap holds never waits for a still. A second Task answers it with
+    /// no picture at the deadline. Both answers go through Core, which takes whichever comes first and ignores the
+    /// other, as it ignores any answer after the wheel has closed: an ignored answer changes nothing.
     private func take(_ request: PreviewRequest) {
         guard let stills else { return }
+        let started = DispatchTime.now()
         Task {
-            let started = DispatchTime.now()
             let still = await stills.still(of: request.windowID)
-            log("preview: window \(request.windowID), \(still.logText) in \(Self.milliseconds(since: started)) ms")
-            run(requests.answered(request, with: still.picture))
+            let step = requests.answered(request, with: still.picture)
+            // Ignored by Core: the deadline came first, or the wheel has closed.
+            let tooLate = step.state == requests ? ", too late" : ""
+            log("preview: window \(request.windowID), \(still.logText) in \(Self.milliseconds(since: started)) ms"
+                + tooLate)
+            run(step)
+        }
+        Task {
+            try? await Task.sleep(for: Self.stillDeadline)
+            let step = requests.answered(request, with: nil)
+            // The still came back in time, or the wheel has closed: the deadline does not apply.
+            guard step.state != requests else { return }
+            log("preview: window \(request.windowID), no answer within \(Self.stillDeadline)")
+            run(step)
         }
     }
 

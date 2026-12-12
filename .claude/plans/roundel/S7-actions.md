@@ -11,6 +11,10 @@
 - **Where the actions go (2026-12-12, S5 review; decision 41):** the Switcher class is 139 of the about 150 lines a type
   may have. So the window actions (W/M/Q/H/F) go in a NEW type (e.g. `WindowActions`), and Switcher's `.run` only
   hands the action to it in 1–3 lines. This is additive: no refactor of working code.
+- **The centre's picture after an action (2026-12-12, S6 review; decision 45):** S6 reads ScreenCaptureKit's window
+  list once per wheel (`WindowStills.shareableWindows`, on the wheel's first still). After W/M/Q/H, S7's list refresh
+  may bring a window that list lacks; its still would then come back `not in ScreenCaptureKit's list` (the icon).
+  When S7's refresh brings a window the list lacks, reset the list on that refresh, so the next still reads it again.
 
 ## Shared rules (every slice)
 - Never run rm or any delete command; leave temp files in place; use `git -C` and absolute paths.
