@@ -1,6 +1,7 @@
 #!/bin/bash
 # Roundel's test gate: builds Sources/Core + Tests into one program and runs it, then builds Roundel.app with
-# build.sh and checks the bundle (2026-12-12, S3). The app is never started here.
+# build.sh and checks the bundle (2026-12-12, S3). The app is never started here. Since S5's review (2026-12-12) it
+# also typechecks the look-check renderer, tools/render-wheel.
 # The exit code is the result (0 = every test and check passed). Usage: bash config/roundel/test.sh
 #
 # 2026-12-12: the tests use Swift Testing. The Command Line Tools ship it (XCTest they do not), but outside
@@ -58,6 +59,12 @@ DEVELOPER_DIR="$CLT" xcrun swiftc \
     "$ROUNDEL_DIR"/Sources/Core/*.swift "$ROUNDEL_DIR"/Tests/*.swift
 
 "$BUILD_DIR/roundel-tests"
+
+# --- tools/render-wheel (2026-12-12, S5 review LOW-2) -------------------------------------------------------------
+# The look-check renderer builds the wheel's views outside the app, from its own file list. It is only typechecked
+# here, never run, so a later slice that changes those views cannot break it unnoticed.
+bash "$ROUNDEL_DIR/tools/render-wheel.sh" --typecheck
+echo "  ok    tools/render-wheel.sh typechecks"
 
 # --- Roundel.app (2026-12-12, S3) ---------------------------------------------------------------------------------
 # build.sh builds the bundle into the temp folder; the checks read it the way macOS does. Decision 11: the bundle

@@ -60,6 +60,19 @@ private func wheel(_ list: [WindowEntry], chosen: Int?) -> OpenWheel {
 
         #expect(picture.slices.map(\.angles) == [SliceAngles(start: -180, centre: 0, end: 180)])
     }
+
+    @Test func fourSlicesHaveADividerAfterEachSlice() {
+        let picture = WheelPicture(of: wheel(windows(4), chosen: 1))
+
+        #expect(picture.dividers == [45, 135, 225, 315])
+    }
+
+    @Test func theOneSliceOfAPageHasNoDivider() {
+        // 2026-12-12 (S5 review MEDIUM-1): a lone slice has no neighbour, so a line at its end would split nothing.
+        let picture = WheelPicture(of: wheel(windows(13), chosen: 12))
+
+        #expect(picture.dividers.isEmpty)
+    }
 }
 
 @Suite struct TheSlicesBadges {
@@ -90,12 +103,12 @@ private func wheel(_ list: [WindowEntry], chosen: Int?) -> OpenWheel {
     @Test func theCentreShowsTheChosenWindowsAppAndTitle() {
         let list = [
             window(10, app: "Ghostty", pid: 700, title: "mac-dotfiles — zsh"),
-            window(11, app: "Ghostty", pid: 700, title: "fleetx — claude"),
+            window(11, app: "Ghostty", pid: 700, title: "notes — claude"),
         ]
 
         let picture = WheelPicture(of: wheel(list, chosen: 1))
 
-        #expect(picture.centre == WheelPicture.Centre(pid: 700, appName: "Ghostty", title: "fleetx — claude"))
+        #expect(picture.centre == WheelPicture.Centre(pid: 700, appName: "Ghostty", title: "notes — claude"))
     }
 
     @Test func aThirtyOneCharacterTitleIsCutToTwentyNineAndAnEllipsis() {

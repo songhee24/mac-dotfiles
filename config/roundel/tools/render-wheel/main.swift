@@ -12,9 +12,9 @@ import AppKit
 /// The prototype's APPS0: his apps (icons from their bundles), made-up titles, recent first. The 13th window, Terminal,
 /// is there only to show a second page (window count 13).
 let sampleApps: [(name: String, bundle: String, titles: [String])] = [
-    ("Ghostty", "/Applications/Ghostty.app", ["mac-dotfiles — zsh", "fleetx — claude"]),
+    ("Ghostty", "/Applications/Ghostty.app", ["mac-dotfiles — zsh", "notes — claude"]),
     ("Google Chrome", "/Applications/Google Chrome.app",
-     ["Loadex", "DAT One — Search Loads", "Wheel app switchers for Mac"]),
+     ["Inbox", "Weather — Google Search", "Wheel app switchers for Mac"]),
     ("Telegram", "/Applications/Telegram.app", ["Telegram"]),
     ("Zed", "/Applications/Zed.app", ["mac-dotfiles — clip-bridge.swift"]),
     ("Finder", "/System/Library/CoreServices/Finder.app", ["Screenshots", "Downloads"]),

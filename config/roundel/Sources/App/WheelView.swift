@@ -93,7 +93,7 @@ final class WheelView: NSView {
 
         RingDrawing.drawRing(in: context, around: middle)
         guard let picture else { return }
-        RingDrawing.drawDividers(after: picture.slices, in: context, around: middle)
+        RingDrawing.drawDividers(at: picture.dividers, in: context, around: middle)
         if let chosen = picture.chosenSlice, picture.slices.indices.contains(chosen) {
             RingDrawing.drawWedge(over: picture.slices[chosen].angles, in: context, around: middle)
             RingDrawing.drawRim(over: picture.slices[chosen].angles, in: context, around: middle)
@@ -131,10 +131,9 @@ private enum RingDrawing {
         context.strokePath()
     }
 
-    /// A thin line across the ring after each slice (`i * step + step / 2`).
-    static func drawDividers(after slices: [WheelPicture.Slice], in context: CGContext, around middle: CGPoint) {
-        for slice in slices {
-            let degrees = slice.angles.end
+    /// A thin line across the ring at each of WheelPicture's divider angles.
+    static func drawDividers(at angles: [CGFloat], in context: CGContext, around middle: CGPoint) {
+        for degrees in angles {
             context.move(to: WheelGeometry.point(atDegrees: degrees, radius: Settings.innerRadius, centre: middle))
             context.addLine(to: WheelGeometry.point(atDegrees: degrees, radius: Settings.outerRadius, centre: middle))
         }
@@ -166,11 +165,18 @@ private enum RingDrawing {
     /// shows only the blur. Core Graphics has no blur, so the glow is nested round-capped strokes, widest and faintest
     /// first, that add up to the blur's profile (`glowLayers`).
     static func drawRim(over angles: SliceAngles, in context: CGContext, around middle: CGPoint) {
+        let radius = Settings.outerRadius - 3
         let rim = CGMutablePath()
-        rim.addArc(
-            center: middle, radius: Settings.outerRadius - 3,
-            startAngle: arcAngle(angles.start + 2), endAngle: arcAngle(angles.end - 2), clockwise: true
-        )
+        if angles.end - angles.start >= 360 {
+            // 2026-12-12 (S5 review MEDIUM-1): a lone slice is the whole ring, so its rim is a closed circle. ← it was
+            // the arc below, 356° with its 4° gap at the bottom: a notch where nothing ends.
+            rim.addEllipse(in: CGRect(origin: middle, size: .zero).insetBy(dx: -radius, dy: -radius))
+        } else {
+            rim.addArc(
+                center: middle, radius: radius,
+                startAngle: arcAngle(angles.start + 2), endAngle: arcAngle(angles.end - 2), clockwise: true
+            )
+        }
 
         context.saveGState()
         context.setLineCap(.round)

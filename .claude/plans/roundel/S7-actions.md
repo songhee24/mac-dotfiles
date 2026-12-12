@@ -8,6 +8,9 @@
 - **Gate:** test.sh, then live on throwaway windows only (a new TextEdit or Finder window; never his work windows): each of
   W M Q H F does what the same key does in AltTab.
 - **Done when:** the five keys are checked against AltTab live and any difference is written down.
+- **Where the actions go (2026-12-12, S5 review; decision 41):** the Switcher class is 139 of the about 150 lines a type
+  may have. So the window actions (W/M/Q/H/F) go in a NEW type (e.g. `WindowActions`), and Switcher's `.run` only
+  hands the action to it in 1–3 lines. This is additive: no refactor of working code.
 
 ## Shared rules (every slice)
 - Never run rm or any delete command; leave temp files in place; use `git -C` and absolute paths.

@@ -16,7 +16,8 @@ struct WheelPicture: Equatable {
         /// "n/m" when the app has more than one window in the whole list (WindowBadges); nil otherwise.
         let badge: String?
         /// Where the slice sits on the ring, which the page's slices share equally (WheelGeometry.sliceAngles): its
-        /// icon at `centre`, the divider after it at `end`.
+        /// icon at `centre`. (← S5 review MEDIUM-1, 2026-12-12: "the divider after it at `end`"; `dividers` says so
+        /// now, as a lone slice has none.)
         let angles: SliceAngles
     }
 
@@ -30,6 +31,9 @@ struct WheelPicture: Equatable {
 
     /// The page's slices, in slice order.
     let slices: [Slice]
+    /// The angles of the lines across the ring, one at the end of each slice (the prototype's `i * step + step / 2`).
+    /// None for a lone slice (S5 review MEDIUM-1, 2026-12-12): it has no neighbour, so its line would split nothing.
+    let dividers: [CGFloat]
     /// The chosen slice's place in `slices`; nil on an empty wheel.
     let chosenSlice: Int?
     /// Nil on an empty wheel.
@@ -48,6 +52,7 @@ struct WheelPicture: Equatable {
             else { return nil }
             return Slice(pid: wheel.windows[index].pid, number: index + 1, badge: badges[index], angles: angles)
         }
+        dividers = slices.count > 1 ? slices.map(\.angles.end) : []
         chosenSlice = wheel.chosenIndex.map { $0 - onPage.lowerBound }
         centre = wheel.chosen.map { Centre(pid: $0.pid, appName: $0.appName, title: Self.cut($0.title)) }
 

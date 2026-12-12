@@ -132,7 +132,14 @@ final class Switcher {
             // The key tap is still on, so this step holds the keyboard too (S4 review L5, decision 38).
             log("focus: done in \(String(format: "%.1f", Self.milliseconds(since: started))) ms")
         case .show:
-            if let wheel = state.openWheel { wheelPanel.show(WheelPicture(of: wheel)) }
+            guard let wheel = state.openWheel else { return }
+            let started = DispatchTime.now()
+            let picture = WheelPicture(of: wheel)
+            wheelPanel.show(picture)
+            // The key tap is on, so the keyboard waits for this step too, as for the focus step (S5 review LOW-1).
+            // A new wheel looks up one icon per app on its page.
+            log("show: drawn in \(String(format: "%.1f", Self.milliseconds(since: started))) ms "
+                + "(\(Set(picture.slices.map(\.pid)).count) icons)")
         case .redraw:
             if let wheel = state.openWheel { wheelPanel.redraw(WheelPicture(of: wheel)) }
         case .hide:
