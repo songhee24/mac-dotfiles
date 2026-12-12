@@ -3,7 +3,7 @@ import Carbon.HIToolbox
 
 /// The key tap of the open wheel (decision 3). It is on from the hotkey until the wheel closes; a quick ⌘Tab turns
 /// it on and off inside the hotkey (S3 re-check F2, 2026-12-12). While on, it reports the wheel's keys (WheelKeys)
-/// and ⌘ released, and swallows every key, so nothing typed leaks to the front app.
+/// and ⌘ released, and swallows every key pressed on the wheel, so nothing typed leaks to the front app.
 /// Off, it costs nothing: macOS does not call a tap that is off, so an idle Roundel gets no callbacks.
 ///
 /// It needs Accessibility (an active tap may swallow keys). The file reads in the order of its life: made (off) ·
@@ -119,8 +119,11 @@ final class KeyTap {
             }
             // Modifier changes always pass, so the front app's idea of the held modifiers stays right.
             if type == .flagsChanged { return false }
+            // A key macOS saw go down, above all the Tab that opened the wheel, is released for macOS too. Swallowed,
+            // it stayed held for macOS, and the next ⌘Tab was a repeat, no hotkey (2026-12-12, decision 64).
+            if type == .keyUp, CGEventSource.keyState(.hidSystemState, key: event.keyCode) { return false }
             if type == .keyDown { reportKeyPress(event) }
-            // Every key belongs to the open wheel, also one it does not use: nothing leaks to the front app.
+            // Every key pressed on the open wheel is its own, also one it does not use: nothing leaks to the front app.
             return true
         default:
             return false
@@ -129,7 +132,7 @@ final class KeyTap {
 
     private func reportKeyPress(_ event: CGEvent) {
         let wheelEvent = WheelKeys.event(
-            forKeyCode: CGKeyCode(event.getIntegerValueField(.keyboardEventKeycode)),
+            forKeyCode: event.keyCode,
             shift: event.flags.contains(.maskShift),
             isRepeat: event.getIntegerValueField(.keyboardEventAutorepeat) != 0
         )
@@ -161,5 +164,11 @@ final class KeyTap {
         isOn = false
         guard let tap, CFMachPortIsValid(tap) else { return }
         CGEvent.tapEnable(tap: tap, enable: false)
+    }
+}
+
+private extension CGEvent {
+    var keyCode: CGKeyCode {
+        CGKeyCode(getIntegerValueField(.keyboardEventKeycode))
     }
 }
