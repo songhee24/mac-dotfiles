@@ -25,6 +25,26 @@ sit in its scratchpads when it quits, so after a login or an OmniWM restart the 
 Telegram (slot 1, if it has a window within a minute) back. It needs `ipcEnabled = true` in OmniWM's settings.
 Log: `~/Library/Logs/omniwm-scratchpads.log`.
 
+## clip-bridge — pictures paste with ⌘V everywhere (2026-11-28)
+Ghostty's ⌘V pastes text only, so a copied picture or a screenshot pasted nothing into a terminal. `install.sh` builds
+[`config/clip-bridge/clip-bridge.swift`](config/clip-bridge/clip-bridge.swift) into `~/.local/bin/clip-bridge` and
+starts it as a LaunchAgent (`com.mac-dotfiles.clip-bridge`). It does two things:
+- **A copied picture gets a file and a path.** A picture-only copy (Telegram, a browser's "Copy Image") is saved as a
+  PNG in `~/Library/Caches/clip-bridge/` (`clip-01.png` … `clip-20.png`, overwritten in turn), and that path is added
+  to the clipboard as text. Picture apps still paste the picture; a terminal pastes the path, which Claude Code turns
+  into an image. In a plain text box ⌘V pastes the path.
+- **A new screenshot goes on the clipboard** as a picture, and then gets its path the same way. The screenshot file
+  stays in its folder. `install.sh` also turns the floating screenshot preview off, so the file is saved at once
+  (dragging that preview moves the file out of the folder).
+
+Left alone: text copies, file copies from Finder, password-manager copies, picture + plain text copies, copies from
+another device (Universal Clipboard).
+The screenshot folder is read when clip-bridge starts, and a screenshot is a file named `Screenshot….png`: after
+moving the folder restart the agent (`bash install.sh`); localized or custom screenshot names are not matched.
+`restore.sh` removes the agent and leaves `~/.local/bin/clip-bridge`, the cache ring and the log in place.
+Log: `~/Library/Logs/clip-bridge.log`. Tests (they use a private pasteboard, never the real clipboard):
+`bash config/clip-bridge/test.sh`. If macOS asks to let clip-bridge paste from other apps, allow it.
+
 ## Shortcuts (⌥ = Option)
 Every OmniWM key is in [`config/omniwm/shortcuts.txt`](config/omniwm/shortcuts.txt) — ⌥ A shows it as a pop-up.
 

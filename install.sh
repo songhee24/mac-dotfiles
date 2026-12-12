@@ -3,7 +3,7 @@
 # official Homebrew casks. Raycast was part of it, off for now (see APPS). Idempotent.
 #   - First run only: saves a snapshot of the Mac as it was (~/.mac-dotfiles-snapshot/) for restore.sh.
 #   - Then installs the apps, copies the saved settings from config/ (if any), adds the OmniWM scratchpad helper
-#     (LaunchAgent, 2026-10-08) and starts the apps.
+#     (LaunchAgent, 2026-10-08) and clip-bridge (LaunchAgent, 2026-11-28), and starts the apps.
 # Undo everything: bash restore.sh      Save your tuned settings into this repo: bash save.sh
 set -euo pipefail
 REPO=$(cd "$(dirname "$0")" && pwd)
@@ -13,6 +13,12 @@ SNAP="$HOME/.mac-dotfiles-snapshot"
 APPS=(omniwm alt-tab stats)
 eval "$(/opt/homebrew/bin/brew shellenv)"
 say() { printf '\033[36m==> %s\033[0m\n' "$*"; }
+# 2026-11-28: `launchctl bootout` returns before the agent is really gone, and a `bootstrap` in that moment fails
+# ("Bootstrap failed: 5"). Wait until launchd no longer knows the label, 3 s at most.
+wait_until_agent_is_gone() {
+  local tries=0
+  while launchctl print "gui/$(id -u)/$1" > /dev/null 2>&1 && [ $tries -lt 10 ]; do sleep 0.3; tries=$((tries + 1)); done
+}
 
 if [ ! -d "$SNAP" ]; then
   say "Snapshot of the Mac before the first install -> $SNAP (restore.sh puts this back)"
@@ -75,7 +81,53 @@ cat > "$AGENT" <<EOF
 </plist>
 EOF
 launchctl bootout "gui/$(id -u)/$AGENT_LABEL" 2> /dev/null || true
+wait_until_agent_is_gone "$AGENT_LABEL"
 launchctl bootstrap "gui/$(id -u)" "$AGENT" && echo "   $AGENT_LABEL (log: ~/Library/Logs/omniwm-scratchpads.log)"
+
+# 2026-11-28: clip-bridge - every copied picture and every new screenshot pastes with Cmd+V, also into a terminal
+# (config/clip-bridge/clip-bridge.swift says how). Built here, so the repo holds no binary.
+say "clip-bridge: copied pictures and new screenshots paste with Cmd+V everywhere (LaunchAgent)"
+CLIP_LABEL=com.mac-dotfiles.clip-bridge
+CLIP_AGENT="$HOME/Library/LaunchAgents/$CLIP_LABEL.plist"
+CLIP_BIN="$HOME/.local/bin/clip-bridge"
+mkdir -p "$HOME/.local/bin"
+# `xcrun swiftc`, not the compiler by its path: xcrun passes the macOS SDK, and without it the Command Line Tools'
+# swiftc stops with "unable to load standard library" (seen on macOS 27.0.1).
+# Built beside the old program and moved over it only when the build worked: a failed build leaves the old one running.
+if xcrun swiftc -O "$REPO/config/clip-bridge/clip-bridge.swift" -o "$CLIP_BIN.new" && mv -f "$CLIP_BIN.new" "$CLIP_BIN"; then
+  cat > "$CLIP_AGENT" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>$CLIP_LABEL</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>$CLIP_BIN</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>20</integer>
+  <key>StandardOutPath</key><string>$HOME/Library/Logs/clip-bridge.log</string>
+  <key>StandardErrorPath</key><string>$HOME/Library/Logs/clip-bridge.log</string>
+</dict>
+</plist>
+EOF
+  launchctl bootout "gui/$(id -u)/$CLIP_LABEL" 2> /dev/null || true
+  wait_until_agent_is_gone "$CLIP_LABEL"
+  if launchctl bootstrap "gui/$(id -u)" "$CLIP_AGENT"; then
+    echo "   $CLIP_LABEL (log: ~/Library/Logs/clip-bridge.log)"
+  else
+    echo "   clip-bridge did NOT start (launchctl bootstrap failed) - run install.sh again"
+  fi
+else
+  echo "   clip-bridge did not compile (needs the Xcode Command Line Tools: xcode-select --install) - skipped"
+fi
+# 2026-11-28: no floating preview after a screenshot. Every screenshot then saves to its folder at once, so clip-bridge
+# sees it immediately, and nothing gets dragged out: dragging the preview MOVES the file away (12 screenshots were
+# stranded in a temp folder that way). restore.sh turns the preview back on.
+defaults write com.apple.screencapture show-thumbnail -bool false
+killall SystemUIServer 2> /dev/null || true
 
 say "Start"
 # By path: right after brew moves an app in, LaunchServices may not know its name yet ("Unable to find application").
@@ -85,6 +137,7 @@ Done. Allow the permissions macOS asks for (System Settings > Privacy & Security
   OmniWM  - Device Control and Data Access + Input Monitoring (Screen Recording optional: Overview thumbnails)
   AltTab  - Device Control and Data Access + Screen Recording (window previews); then AltTab > Controls:
             Shortcut 1 hold key -> Command (free), delete Shortcut 2 (Pro-only, and its Option-` clashes with OmniWM)
+  clip-bridge - if macOS asks to let it paste from other apps, allow it (it reads a copied picture to save it as a file)
 Trackpad: System Settings > Trackpad > More Gestures - turn off "Swipe between full-screen applications", "Mission
   Control" and "App Expose", or macOS takes OmniWM's 3- and 4-finger swipes first.
 EOF
