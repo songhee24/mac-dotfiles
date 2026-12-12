@@ -90,10 +90,10 @@ Mac) Roundel is signed ad-hoc: macOS then takes every rebuild for a new app, and
 (in each list remove Roundel with **−** and add it with **+**). To make the certificate, once: Keychain Access ›
 Certificate Assistant › Create a Certificate…, name `Roundel Local Signing`, Identity Type *Self-Signed Root*,
 Certificate Type *Code Signing*, tick *Let me override defaults*, Continue, Validity Period `3650` days (the default is
-365), then Continue through the other pages as they are, and Create. Then `bash install.sh` builds once more, signed with it, and the permissions are
-given once more; after that they stay. When it expires, delete it in Keychain Access and make a new one the same way
-(`codesign` stops when two certificates carry that name); the first build signed with the new one needs both
-permissions once more.
+365), then Continue through the other pages as they are, and Create. Then `bash install.sh` builds once more, signed
+with it, and the permissions are given once more; after that they stay. When it expires, delete it in Keychain Access
+and make a new one the same way (`codesign` stops when two certificates carry that name); the first build signed with
+the new one needs both permissions once more.
 
 `install.sh` (its step [`config/roundel/install-app.sh`](config/roundel/install-app.sh)) rebuilds Roundel only when
 its sources changed (`build.sh --check` compares the hash sealed in the bundle), so a run that changed nothing keeps

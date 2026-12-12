@@ -741,10 +741,10 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     little less than 3") The wheel is 620 pt wide (← 500; look 3 was 660), the ring from 126 to 300 pt. It is look 4 of
     `config/roundel/prototype/slice-pictures.html`. The pictures are fitted into 128 × 80 pt with up to 8 slices and into
     94 × 58 pt with 9 to 12 (← 98 × 62 and 74 × 46), the centre's into 156 × 98 pt (← 124 × 78). Icons and texts grew too.
-    - The sizes are the largest at which the chosen picture touches no neighbour, not the centre and not the ring's edge,
-      and its number not the centre, for every number of windows. On the smaller wheel the centre cut the number of the
-      third of six windows by 4 pt. A test holds this. (← "its icon and its number" touched none of the three: the last
-      one's number stands over the ring's edge with 5 to 8 windows, decision 71.)
+    - The sizes are the largest at which the chosen picture, its icon and its number touch no neighbour and not the
+      centre, for every number of windows. The picture stays inside the ring's edge too; the number does not for the last
+      of 5 to 8 windows (decision 71). On the smaller wheel the centre cut the number of the third of six windows by 4 pt.
+      Tests hold the picture against all three, the number against the centre, and the sizes themselves.
     - The wheel is drawn faster than before, although it is bigger. The first frame with 6 windows takes 5.4 ms (← 10), with
       12 windows 6.4 ms (← 13), on a busy Mac. Blurring a shadow for every icon at every opening took all that time (the
       review of decision 66 found it); one shadow is blurred once now. On a Retina screen the pixels differ by 10 of 255 at
@@ -761,22 +761,24 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
     - LOW-4, accepted: after M, an app that answers later than 250 ms still loses its slice until the list is read again,
       and one app that hangs holds the wheel's keys for 250 ms at each action key.
 71. (2026-12-12 ~20:30, the review of decisions 68 to 70: a separate Opus review, "merge-ready": 1 MEDIUM, 5 LOW)
-    - MEDIUM-1: 7 mistakes the review made on purpose in the new rules passed every test. 13 were tried again on copies
+    - MEDIUM-1: 8 mistakes the review made on purpose in the new rules passed every test. 13 were tried again on copies
       after this round, and each fails a test. "On the desktop in use before and after, unknown counts as yes" was a
       closure in the catalog, where no test reaches; it is `WindowRules.isOnTheDesktopInUse` in Core now.
     - LOW-1: an answer of the two desktop lookups that cannot be read (macOS gives it in another shape one day) counts as
       unknown. It counted as "on no desktop", so every window on another desktop would have left the wheel.
     - LOW-2: decision 69 said the number never passes the ring's edge. It does by 1 to 3 pt, for the last of 5 to 8
       windows. He approved that look at 19:39, so it stays, and the texts are right now.
-    - LOW-3, 4, 5: the README says only that the pictures stay in memory and never reach the disk; three numbers from the
+    - LOW-3, 4, 5: the README says only that the pictures stay in memory and never reach the disk; two numbers from the
       smaller wheel are gone; decision 68 names the windows the first wheel has pictures of.
     - Accepted: a list read just as a slide ends may show an app's overlay as a slice, for that one wheel.
     - Still UNCONFIRMED, in the S10 list: full-screen windows and Split View, and what macOS shows at login now that
       Roundel takes stills as it starts.
 72. (2026-12-12 ~20:25, found when the gate waited at a password window behind his lock screen, as at 04:17) Every signed
-    build asks for his login password until he clicks "Always Allow" in that window once. He answered 28 of them on
-    2026-12-12, each with "Allow", which holds for one signature. macOS's log tells the two apart: `process ==
-    "securityd" AND category == "kcacl"` says "user approved 'allow'" or "user approved 'always allow'". The README
+    build asks for his login password until he clicks "Always Allow" in that window once. He answered 50 of them on
+    2026-12-12 up to 20:15, each with "Allow", which holds for one signature. The builds of 03:50 and 04:04 asked too;
+    decisions 36 and 37 took them for builds without a window, as he answered after 33 and 3 seconds. macOS's log tells
+    the two buttons apart: `process == "securityd" AND category == "kcacl"` says "user approved 'allow'" or "user approved
+    'always allow'". UNCONFIRMED until he clicks it once: that "Always Allow" ends the windows on this Mac. The README
     names the button. A session signs only while his screen is open; behind a locked one it runs the gate as decision 37
     has it.
 
@@ -1017,8 +1019,8 @@ Planned by a Fable planner; coordinator corrections marked "(coord)".
   - Both permissions hold after this rebuild (decision 17's open point).
     ✅ Both held over the rebuild of 2026-12-12, 19:19.
   - A window on the other desktop: its desktop comes on screen (decision 62). ✅ 2026-12-12, 17:17 to 19:39: all 52 of his
-    switches, each one confirmed in macOS's own log, 376 to 480 ms after the release. The check: `log show --predicate
-    'process == "WindowServer" AND category == "packages"'` has "perform space switch for window <its id in hex>" and
+    switches, each one confirmed in macOS's own log, 376 to 480 ms after the release. The check: `log show --info
+    --predicate 'process == "WindowServer" AND category == "packages"'` has "perform space switch for window <its id in hex>" and
     "current space changed <old> -> <new>". Two windows of one app, one on each desktop: each can be chosen.
   - `hotkey: answered N ms after the press` stays under about 100 ms, also while the Mac builds something (decision 63).
     Eight presses on 2026-12-12, 17:17 to 17:19: 30 to 75 ms. With pictures and the bigger wheel, nine at 19:39: 31 to
